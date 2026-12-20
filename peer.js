@@ -62,7 +62,11 @@ const {remoteCall, closePeer, peerStatus} = (() => {
       if (req?.code !== s.code || typeof req.action !== 'string' || req.action === 'create' ||
           typeof req.token !== 'string' || !req.token || req.token === s.hostToken)
         throw new Error('Invalid room request.');
+      const priorVersion=match?.version;
       result = await dispatch(req);
+      // Save remote turns before acknowledging them, even if the host's next
+      // UI poll is delayed by a suspended tab.
+      if(s===current && match?.version!==priorVersion && typeof remember==='function')remember();
     } catch(e) { result = {error:e?.message || 'The host could not process your turn.'}; }
     if (s === current) {
       try { reply(JSON.stringify({id,result})); } catch {}
@@ -151,6 +155,11 @@ const {remoteCall, closePeer, peerStatus} = (() => {
         if (s.peer !== peer) return;
         if (err.type === 'unavailable-id' || err.type === 'browser-incompatible') {
           disconnect(s,blocked);
+          if(err.type==='unavailable-id'&&s.restoreTries>0){
+            --s.restoreTries;hostFallback(s,'Reconnecting to online play…');
+            s.reconnect=setTimeout(()=>{if(s===current)hostOnline(s)},3000);
+            return;
+          }
           hostFallback(s,err.type === 'unavailable-id' ? 'Code in use online. Please create another room.' : 'Use a browser with WebRTC for online play.');
         } else if (peer.disconnected || peer.destroyed) retry();
       });
@@ -208,6 +217,7 @@ const {remoteCall, closePeer, peerStatus} = (() => {
       if (req.action === 'create' && current === s) {
         if (result?.error) { closePeer(); return result; }
         s.hostToken = req.token;
+        s.restoreTries = req.restore?4:0;
         listenLocal(s);
         if (req.localOnly) hostFallback(s,'Keep the host tab open.');
         else {

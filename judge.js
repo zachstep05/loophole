@@ -1,5 +1,13 @@
 // The judge runs on the appealing device. Only the ruling goes back to the room.
 (() => {
+  const nav=globalThis.navigator||{},agent=nav.userAgent||'';
+  // iPads can present as a Mac. Include touch and low-memory devices even if
+  // the browser omits the mobile marker.
+  const compact=!!(nav.userAgentData?.mobile||nav.maxTouchPoints>1||
+    /iPhone|iPad|iPod|Android|\bMobile\b/i.test(agent)||
+    /Safari/i.test(agent)&&!/Chrome|Chromium|Edg\//i.test(agent)||
+    nav.deviceMemory>0&&nav.deviceMemory<=4);
+  globalThis.compactJudge=compact;
   const instruction = [
     "You are the impartial referee in a fictional contract game.",
     "A move is valid ONLY if it obeys every literal term of the contract,",
@@ -14,7 +22,7 @@
     required: ["valid", "reason"], additionalProperties: false
   };
   const unclear = "The judge gave no clear ruling. Retry the appeal or accept the rejection.";
-  const unavailable = "The judge couldn’t run. Check your connection and try on a desktop browser.";
+  const unavailable = "The judge couldn’t start. Check your connection and try again.";
   const cancelled = "Appeal cancelled.";
   const queue = [], preloads = new Set();
   let worker, active, timer, nativeCheck, ready = false;
@@ -22,7 +30,7 @@
   // Share the asynchronous capability check. Once WASM starts, keep using that copy.
   async function nativeModel() {
     const api = globalThis.LanguageModel;
-    if (worker || !api) return null;
+    if (compact || worker || !api) return null;
     nativeCheck ??= Promise.resolve().then(() => api.availability())
       .then(state => state === "available" ? api : null)
       .catch(() => null).finally(() => { nativeCheck = null; });
@@ -32,7 +40,11 @@
   globalThis.cancelJudgePreload = () => {
     for (const ctrl of preloads) ctrl.abort();
   };
-  globalThis.addEventListener?.("pagehide", globalThis.cancelJudgePreload);
+  globalThis.releaseJudge = () => {
+    globalThis.cancelJudgePreload();
+    if (worker) reset();
+  };
+  globalThis.addEventListener?.("pagehide", globalThis.releaseJudge);
   globalThis.preloadJudge = async function preloadJudge(signal) {
     if (signal?.aborted) return false;
     const ctrl = new AbortController();
@@ -80,22 +92,82 @@
     } finally { session.destroy(); }
   }
 
+  // A small language-inference model fits much better on memory-constrained
+  // devices. Keep inputs bounded and run one comparison at a time.
+  async function mobileRuling(model, evidence, progress) {
+    const {goal,contract,move,previous=[],intent='',client='',company='',rejection=''}=evidence;
+    const no=reason=>({valid:false,reason});
+    const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(w=>w.length>2&&!/^(the|and|this|that|they|for|with|can|will|still|only|from|have|but|not|because|clause|client|company|rule)$/.test(w)).map(w=>w.replace(/(?:es|s|ing)$/,''))||[]);
+    const words=tokens(move);
+    const common=s=>[...tokens(s)].filter(t=>words.has(t)).length;
+    const repeat='This uses an earlier loophole. Try a different part of the clause.';
+    if(words.size<2)return no('What would you do, and which words in the clause allow it?');
+    // Keep the full history out of the rule input. Compare prior moves separately.
+    const written=contract.split('\n\nThe Client may no longer use these moves or variations of them:')[0];
+    if(previous.some(p=>common(p)/Math.max(tokens(p).size,words.size)>=.78))return no(repeat);
+    const compare=async (premise,hypothesis)=>{
+      const input=model.tokenizer(premise,{text_pair:hypothesis,truncation:true,max_length:256});
+      const {logits}=await model.model(input);
+      try{
+        const values=Array.from(logits.data),max=Math.max(...values);
+        const exp=values.map(v=>Math.exp(v-max)),total=exp.reduce((a,b)=>a+b,0);
+        const [yes,neutral,no]=exp.map(v=>v/total);
+        if(!Number.isFinite(yes+neutral+no))throw Error('No decision');
+        return {yes,neutral,no};
+      }finally{logits.dispose?.()}
+    };
+    progress('Checking the wording…');
+    const terms=written.replace(/^Binding local rule: /,'').split(/\n+/).filter(Boolean);
+    const local=written.startsWith('Binding local rule: ')?terms.shift():'';
+    // Split long, player-written clauses at sentence boundaries when possible.
+    const parts=[];
+    for(let rest=terms.join(' ').trim();rest;){
+      const end=rest.length<=350?rest.length:Math.max(rest.lastIndexOf('. ',349)+1,rest.lastIndexOf(' ',350),1);
+      const take=end<100?350:end;
+      parts.push(rest.slice(0,take));rest=rest.slice(take).trim();
+    }
+    for(const line of parts){
+      if((await compare(move,line)).no>.86)return no('The judge needs more detail. Which words in the clause allow your move?');
+    }
+    if(local&&(await compare(move,local)).no>.9)return no('Explain how your move also follows the local rule.');
+    progress('Checking the Company’s goal…');
+    const aim=await compare(move,goal);
+    if(aim.yes>.83)return no('The Company still gets what it wants. Which part of its goal does your move stop?');
+    if(!common([goal,written,client,company,intent].join(' '))&&aim.no<.52)
+      return no('Show how your move affects the Company’s goal. Use a detail from the brief.');
+    if(rejection&&common(rejection)>1&&(await compare(move,rejection)).yes>.94)
+      return no('The objection still stands. Explain which words allow your move.');
+    for(const p of previous){
+      if(common(p)>=2&&common(p)/Math.max(tokens(p).size,words.size)>.23&&(await compare(move,p)).yes>.91)return no(repeat);
+    }
+    return {valid:true,reason:'The Client found a new way around the Company’s goal within the written rules.'};
+  }
+
   // Keep the game responsive during the first download and CPU inference.
   function runModel() {
-    let generator, processors;
+    let generator, processors, small;
     self.onmessage = async ({ data }) => {
       try {
-        if (!generator) {
+        if (!generator && !small) {
           const { pipeline, env, LogitsProcessorList } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1");
           processors = LogitsProcessorList;
           env.allowLocalModels = false;
           env.backends.onnx.wasm.numThreads = 1;
-          generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
+          if(data.compact){
+            small=await pipeline("zero-shot-classification","Xenova/mobilebert-uncased-mnli",{
+              device:"wasm",dtype:"q8",session_options:{enableCpuMemArena:false,enableMemPattern:false}
+            });
+          }else generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
             device: "wasm", dtype: "q8"
           });
         }
 
         if (data.preload) return postMessage({ready:true});
+        if(small){
+          if(data.requestMove)return postMessage({move:''});
+          const result=await mobileRuling(small,JSON.parse(data),progress=>postMessage({progress}));
+          return postMessage({answer:JSON.stringify(result)});
+        }
         if (data.requestMove) {
           postMessage({progress:'Looking for another loophole…'});
           const [answer]=await generator(data.messages,{max_new_tokens:46,do_sample:false});
@@ -218,7 +290,7 @@
   function start() {
     let url;
     try {
-      url = URL.createObjectURL(new Blob(["(", runModel.toString(), ")()"], { type: "text/javascript" }));
+      url = URL.createObjectURL(new Blob([mobileRuling.toString(), "\n(", runModel.toString(), ")()"], { type: "text/javascript" }));
       worker = new Worker(url, { type: "module" });
     } catch { reset(); return; }
     finally { if (url) URL.revokeObjectURL(url); }
@@ -243,10 +315,11 @@
       }
       pump();
     };
-    if (current === worker) send({preload:true});
+    if (current === worker) send({preload:true,compact});
   }
 
   globalThis.robotMove=async function(evidence,report,signal){
+    if(compact)return '';
     const instructions='Play a word game. Obey the rule exactly but spoil the goal. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
     const query=(evidence.client?'You are the '+evidence.client+'. You want to '+evidence.intent.charAt(0).toLowerCase()+evidence.intent.slice(1)+'\n':'')+'Goal to prevent: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
     try{

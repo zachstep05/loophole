@@ -15,15 +15,11 @@ const shapes={
  gavel:'M5 8l7-6 7 7-7 6z M3 10l7 7 M14 1l7 7 M16 12l6 6-2 2-6-6 M2 21h11',
  chat:'M3 4h18v13H9l-6 4z M7 9h10 M7 13h6',history:'M4 10a8 8 0 1 1 1 7 M4 5v5h5 M12 8v5l3 1',
  crown:'M2 6l5 4 5-7 5 7 5-4-3 11H5z M6 21h12',
- dice:'M3 3h18v18H3z M8 8h.1 M16 8h.1 M12 12h.1 M8 16h.1 M16 16h.1',
  down:'M6 9l6 6 6-6',flag:'M5 21V3 Q9 1 13 4T21 4v10q-4 2-8 0T5 14',
 };
 function icon(n){return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(n==='add'?2:1.8)+'" aria-hidden="true"><path d="'+shapes[n]+'"/></svg>'}
 function logotype(){
  return '<span class="logo">Loophole.</span>';
-}
-function portrait(side){
- return '<span aria-hidden="true" class="portrait p'+side+'">'+icon(side==='A'?'edit':'search')+'</span>';
 }
 const sparkle='<path d="M10 0Q10 10 20 10Q10 10 10 20Q10 10 0 10Q10 10 10 0Z"/>';
 function stars(){
@@ -32,7 +28,7 @@ function stars(){
 function board(step,wide=false,unfold=false,portraitView=false){
  const title=step+' of five steps completed';
  if(!wide)return '<div role="img" aria-label="'+title+'" class="track">'+Array.from({length:6},(_,n)=>
-    '<span class="'+(n===step?'current':n<step?'taken':'')+'">'+(n===step?portrait('B'):n===0?'Start':n)+'</span>').join('')+'</div>';
+    '<span class="'+(n===step?'current':n<step?'taken':'')+'">'+(n===0?'Start':n)+'</span>').join('')+'</div>';
  // Sample the edges along the normal, keeping the width even through each bend.
  const orient=(x,y)=> (portraitView?[206-y,x]:[x,y]).map(n=>Number(n.toFixed(1)));
  const point=(t,offset=0)=>{
@@ -56,8 +52,7 @@ function board(step,wide=false,unfold=false,portraitView=false){
  const shine=[[52,30,'blue'],[165,166,'mint'],[490,60,'pink'],[590,48,'gold']].map(([x,y,c])=>
    '<g fill="var(--'+c+')" transform="translate('+orient(x,y)+')"><g class="glint" transform="translate(-10 -10)">'+sparkle+'</g></g>').join('');
  const accent=unfold?'<g transform="translate('+pos+')"><g class="landing" stroke="var(--ink)" stroke-width="2.8" stroke-linecap="round">'+Array.from({length:8},(_,i)=>'<path transform="rotate('+(22.5+45*i)+')" d="M0 -37v-10"/>').join('')+'</g></g>':'';
- const pieceMark=unfold?'<path d="'+shapes.search+'" stroke="var(--ink)" fill="none" stroke-width="2.2" stroke-linecap="round" transform="scale(1.25) translate(-12 -12)"/>':
-   '<text x="0" y="8" text-anchor="middle" fill="var(--ink)" font-size="23" font-weight="800">'+step+'</text>';
+ const pieceMark='<text x="0" y="8" text-anchor="middle" fill="var(--ink)" font-size="23" font-weight="800">'+step+'</text>';
  return '<svg class="ribbon'+(portraitView?' vertical':'')+'" viewBox="0 0 '+(portraitView?'206 690':'690 206')+'" role="img" aria-label="'+title+'">'+path+shine+accent+token+
    '<rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--paper)" stroke-width="7"/><rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>'+pieceMark+'</g></svg>';
 }

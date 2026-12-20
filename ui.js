@@ -10,7 +10,7 @@ const personalConfig={
 function profileButton(){
  if(state)return '';
  if(!accountData?.nickname)return '';
- return '<button class="auth-link" data-act="account" title="Your profile" aria-label="Your profile">'+(accountData.photo?'<img alt="" src="'+accountData.photo+'">':icon('solo'))+'<span>'+esc(accountData.nickname)+'</span></button>';
+ return '<button class="auth-link" data-act="account" title="Your profile" aria-label="Your profile">'+'<span>'+esc(accountData.nickname)+'</span></button>';
 }
 function explainAuth(e){
  return ({
@@ -50,7 +50,7 @@ function authPage(kind='login'){
      e.preventDefault();e.stopPropagation();
      const form=e.currentTarget;
      form.querySelector('button').disabled=true;
-     try{await updateAccount({nickname:$('#first-nick').value,photo:''});if(mode==='auth')await finishAuth()}
+     try{await updateAccount({nickname:$('#first-nick').value});if(mode==='auth')await finishAuth()}
      catch(err){toast(err.message);form.querySelector('button').disabled=false}
    };
    return;
@@ -83,17 +83,16 @@ function authPage(kind='login'){
  $('#sign-form').onsubmit=e=>{e.preventDefault();e.stopPropagation();work(false)};
  if($('#google-sign'))$('#google-sign').onclick=()=>work(true);
 }
-async function updateAccount({nickname:name,photo}){
+async function updateAccount({nickname:name}){
  if(!accountId||!name.trim()||name.trim().length>20)throw Error('Use a nickname of 1–20 characters.');
- if(photo&&!validPhoto(photo))throw Error('That picture could not be saved.');
- const values={nickname:name.trim(),photo:photo||null};
+ const values={nickname:name.trim()};
  try{await databaseAPI.update(databaseAPI.ref(gameStore,'players/'+accountId),values)}
  catch{throw Error('Could not save your profile. Check your connection and retry.')}
- accountData={...accountData,nickname:values.nickname,photo:photo||''};nickname=values.nickname;head();
+ accountData={...accountData,nickname:values.nickname};nickname=values.nickname;head();
 }
-function validPhoto(s){return typeof s==='string'&&s.length<=32000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(s)}
 async function logOut(){
- prospectiveNick='';save('session','');save('host','');
+ prospectiveNick='';clearDraft(accountId,readCheckpoint()?.game);clearCheckpoint(accountId,readCheckpoint()?.token||token);
+ save(backupKey(accountId),'','localStorage');save('writing:'+accountId,'','localStorage');
  await signAPI.signOut(loginService);if(modal.open)closeModal();
 }
 function enterGame(target){
@@ -110,17 +109,17 @@ async function finishAuth(){
  nickname=accountData.nickname;
  authReady=true;
  mode='';
- home();
- if(!restored){restored=true;await restoreGame()}
+ if(!restored){restored=true;const p=readCheckpoint();if(p?.auto)return restoreGame(p)}
+ if(!state)home();
 }
 function accountChange(user){
  stopAccount?.();stopAccount=null;
  const old=accountId;
  accountData=null;accountId=user?.uid||'';
  authIssue='';
- if(state&&old!==accountId)quit();
+ if(state&&old!==accountId){clearDraft(old);clearCheckpoint(old);quit()}
  if(!user){
-   restored=true;
+   restored=false;
    authReady=true;
    authPage();
    return;
@@ -132,14 +131,14 @@ function accountChange(user){
  stopAccount=databaseAPI.onValue(databaseAPI.ref(gameStore,'players/'+id),async snap=>{
    if(accountId!==id)return;
    const d=snap.val()||{};
-   accountData={nickname:d.nickname||'',photo:validPhoto(d.photo)?d.photo:'',games:d.games||{}};
+   accountData={nickname:d.nickname||'',games:d.games||{}};
    if(!first){
      if(accountData.nickname){nickname=accountData.nickname;head()}
      return;
    }
    first=false;
    if(!accountData.nickname&&prospectiveNick){
-     try{await updateAccount({nickname:prospectiveNick,photo:''})}catch{}
+     try{await updateAccount({nickname:prospectiveNick})}catch{}
    }
    if(accountId!==id)return;
    authReady=true;prospectiveNick='';
@@ -184,31 +183,6 @@ function profileRank(games,role) {
   return {level,xp,played,wins,start:thresholds[level-1],next:thresholds[level] ?? null};
 }
 
-async function pfPhoto(file) {
-  if (!['image/jpeg','image/png','image/webp'].includes(file.type))
-    throw new Error('Choose a JPG, PNG or WebP image.');
-  const image = new Image(), url = URL.createObjectURL(file);
-  try {
-    image.src = url;
-    try { await image.decode(); }
-    catch { throw new Error('This image could not be opened. Try another photo.'); }
-    const w = image.naturalWidth, h = image.naturalHeight, side = Math.min(w,h);
-    if (!side) throw new Error('Choose a photo with a visible image.');
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.fillStyle = '#FFFEF9';
-    ctx.fillRect(0,0,128,128);
-    ctx.drawImage(image,(w-side)/2,(h-side)/2,side,side,0,0,128,128);
-    for (const quality of [.90,.80,.65,.48,.30]) {
-      const photo = canvas.toDataURL('image/jpeg',quality);
-      if (photo.startsWith('data:image/jpeg;base64,') && photo.length <= 32000) return photo;
-    }
-    throw new Error('This image could not be resized. Try another photo.');
-  } finally { URL.revokeObjectURL(url); }
-}
-
 function openProfile() {
   if (!accountData) return toast('Sign in to see your profile.');
   const games = Object.values(accountData.games || {}).filter(g => g?.role === 'A' || g?.role === 'B')
@@ -220,7 +194,7 @@ function openProfile() {
     const r = profileRank(games,t);
     const progress = r.next ? Math.round(100*(r.xp-r.start)/(r.next-r.start)) : 100;
     return '<section class="pf-track pf-'+t+'" aria-label="'+roleName(t)+'">'+
-      '<div class="pf-trackhead">'+portrait(t)+'<div class="pf-role">'+
+      '<div class="pf-trackhead"><div class="pf-role">'+
         '<strong>'+roleName(t)+'</strong><span>Level '+r.level+' · '+fmt(r.xp)+' XP</span></div>'+
         '<div class="pf-counts"><span><b>'+fmt(r.wins)+'</b> '+(r.wins===1?'win':'wins')+'</span><span><b>'+fmt(r.played)+'</b> played</span></div></div>'+
       '<div class="pf-meter" role="progressbar" aria-label="'+roleName(t)+' level progress" aria-valuenow="'+progress+
@@ -237,18 +211,14 @@ function openProfile() {
       '<span>'+roleName(g.role)+' · '+(g.mode === 'solo' ? 'Solo' : 'Online')+' · '+steps+'/5 steps</span></div>'+
       (g.win === true ? '<b class="pf-win">Win</b>' : '<b class="pf-loss">Loss</b>')+'</li>';
   }
-  const original = {nickname:accountData.nickname || '',photo:accountData.photo || ''};
-  let photo = original.photo, waiting = false;
+  let original=accountData.nickname || '',waiting=false;
   const log = games.length
     ? '<ol class="pf-log" tabindex="0" aria-label="Match history, most recent first">'+games.map(historyItem).join('')+'</ol>'
     : '<p class="pf-empty">Finish a solo or online match to see it here.</p>';
   dialog('Your profile',
     '<div id="pf-profile"><form id="pf-form">'+
-      '<div class="pf-identity"><button type="button" id="pf-avatar" aria-label="Choose profile photo"></button>'+
-        '<div class="pf-info"><label for="pf-name">Nickname</label>'+
-        '<input id="pf-name" autocomplete="nickname" maxlength="20" value="'+esc(original.nickname)+'" required>'+
-        '<input id="pf-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>'+
-        '<div class="pf-controls"><button type="button" id="pf-upload"></button><button type="button" id="pf-remove">Remove</button></div></div></div>'+
+      '<div class="pf-info"><label for="pf-name">Nickname</label>'+
+      '<input id="pf-name" autocomplete="nickname" maxlength="20" value="'+esc(original)+'" required></div>'+
       '<div class="pf-edit"><button type="button" id="pf-out">'+icon('exit')+'Sign out</button>'+
         '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button></div>'+
       '<div id="pf-status" role="status" aria-live="polite"></div></form>'+
@@ -257,39 +227,17 @@ function openProfile() {
 
   const form = document.getElementById('pf-form');
   const get = id => form.querySelector('#pf-'+id);
-  const name = get('name'), avatar = get('avatar'), file = get('file'), upload = get('upload'),
-    remove = get('remove'), saveButton = get('save'), signOut = get('out'), notice = get('status');
+  const name=get('name'),saveButton=get('save'),signOut=get('out'),notice=get('status');
   function message(text='',error=false) {
     notice.classList.toggle('pf-warning',error);
     notice.textContent = text;
   }
-  function refresh() {
-    for (const elem of [name,avatar,file,upload,remove,signOut]) elem.disabled = waiting;
-    const nick = name.value.trim();
-    saveButton.disabled = waiting || !nick || (nick === original.nickname && photo === original.photo);
-    remove.hidden = !photo;
-    upload.textContent = photo ? 'Change photo' : 'Upload photo';
-    if (photo) {
-      if (avatar.firstElementChild?.getAttribute('src') !== photo) {
-        const img = new Image();
-        img.alt = '';
-        img.src = photo;
-        avatar.replaceChildren(img);
-      }
-    } else avatar.textContent = Array.from(nick)[0]?.toUpperCase() || '?';
+  function refresh(){
+    name.disabled=signOut.disabled=waiting;
+    const nick=name.value.trim();
+    saveButton.disabled=waiting||!nick||nick===original;
   }
-  name.oninput = () => {message(); refresh();};
-  avatar.onclick = upload.onclick = () => file.click();
-  remove.onclick = () => {photo = ''; message(); refresh(); upload.focus();};
-  file.onchange = async () => {
-    const picked = file.files[0];
-    if (!picked || waiting) return;
-    file.value = '';
-    waiting = true; refresh(); message('Preparing photo…');
-    try { photo = await pfPhoto(picked); message('Save changes to use this photo.'); }
-    catch (e) { message(e.message || 'Unable to load photo.',true); }
-    finally { waiting = false; refresh(); }
-  };
+  name.oninput=()=>{message();refresh()};
   form.onsubmit = async event => {
     event.preventDefault();
     event.stopPropagation();
@@ -297,9 +245,8 @@ function openProfile() {
     const nickname = name.value.trim();
     waiting = true; refresh(); message('Saving…');
     try {
-      await updateAccount({nickname,photo});
-      original.nickname = name.value = nickname;
-      original.photo = photo;
+      await updateAccount({nickname});
+      original = name.value = nickname;
       message('Changes saved.');
     } catch (e) { message(e.message || 'Could not save your changes.',true); }
     finally { waiting = false; refresh(); }
@@ -315,26 +262,48 @@ function openProfile() {
 }
 
 
-// Short prompts help people start writing without suggesting the solution.
-function writingHint(room,role) {
-  const step=Math.min(room.rounds?.length||0,4);
-  if(role==='A')return [
-    'Start with “The Client must…” and name one action.',
-    'Close the last gap with “This must include…”',
-    'Define a tricky word. “In this clause, … means …”',
-    'How could the Company check that the Client complied?',
-    'Check all four moves. What does your clause still allow?'
-  ][step];
-  const last=room.attempts?.at(-1);
-  if(last&&!last.valid&&last.step===step+1)
-    return 'Quote the words that allow your move. Why do they fit?';
-  return [
-    'Try “I can follow the clause by… and still…”',
-    'What can you still do under the new wording?',
-    'Could a phrase mean two things? “I read … to mean …”',
-    'Try “I can do everything asked and the Company still…”',
-    'What makes this loophole different from the last four?'
-  ][step];
+// Drafts are editable, and bracketed prompts cannot be submitted as moves.
+function writingHint(room,id) {
+ const n=Math.min(room.rounds.length,4);
+ if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
+ if(id==='draft')return [
+  'The Client must [required action] by [deadline].',
+  'This also applies when [gap from the last round].',
+  'In this clause, “[term]” means [precise meaning].',
+  'The Client must show [proof] before [event].',
+  'The Client must meet [condition] even if [exception].'
+ ][n];
+ const old=room.attempts.at(-1);
+ if(old&&!old.valid&&old.step===n+1)return 'This follows “[exact words]” because [why it fits].';
+ return [
+  'I can [your move] because the clause only says “[exact words]”.',
+  'I still meet [requirement] by [new approach].',
+  'I read “[term]” to mean [another meaning], so I can [your move].',
+  'I can do [required action] and still [unexpected result].',
+  'This time I use [new gap] to [your move].'
+ ][n];
+}
+function blanks(field){
+ if(!field?.value?.includes('['))return [];
+ const prompts=writingHint(state,field.id);
+ return [...field.value.matchAll(/\[[^\]\n]+\]/g)].filter(m=>prompts.includes(m[0]));
+}
+function useHint(button){
+ const field=document.getElementById(button.getAttribute('aria-controls'));
+ if(!field)return;
+ const choices=blanks(field);
+ if(!choices.length){
+   const append=field.value.trim()?'\n':'';
+   const text=field.value+append+writingHint(state,field.id);
+   if(text.length>field.maxLength)return toast('Make a little space for the hint first.');
+   field.value=text;
+   rememberDraft(field);
+ }
+ const slots=blanks(field);
+ const next=choices.length&&slots.find(m=>m.index>=field.selectionEnd)||slots[0];
+ field.focus({preventScroll:true});
+ if(next)field.setSelectionRange(next.index,next.index+next[0].length);
+ validateAction();
 }
 
 
@@ -385,7 +354,7 @@ function home(){
  main.innerHTML='<section class="title-screen"><div class="welcome">'+
  '<h1>'+logotype()+'</h1>'+ 
  '<p class="tagline">Write the rules. Find the loopholes.</p>'+ 
- '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>';
+ recoveryButton()+'<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>';
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -400,30 +369,32 @@ function roomForm(){
  $('#code').focus();
 }
 function help(){
- dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a clause for the Client. Close each loophole they find.</p></div></div>'+
- '<div>'+portrait('B')+'<div><h3>Client</h3><p>Follow the clause and the local rule. Show how the Company still loses out.</p></div></div></div>'+
+ dialog('How to play','<div class="guide"><div class="by-A"><div><h3>Company</h3><p>Write a clause for the Client. Close each loophole they find.</p></div></div>'+
+ '<div class="by-B"><div><h3>Client</h3><p>Follow the clause and the local rule. Show how the Company still loses out.</p></div></div></div>'+
  '<div class="example"><p><strong>Hotel</strong> “Guests may not take bathrobes home.”</p><p><strong>Guest</strong> “I took mine to work. The rule only mentions home.”</p><p><strong>Hotel</strong> “Bathrobes must stay in the hotel.”</p></div>'+
  '<p>If the Company objects, revise your argument or ask the judge. In solo games, the judge checks every move.</p>'+
  '<p><strong>Five different loopholes win the game for the Client. If time runs out, the Company wins.</strong></p>'+
  '<p class="meta">Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
 function party(t,side){return side==='A'?t?.company:t?.client}
-function positions(t,compact=false){
+const seat=side=>side==='A'?'Player 1':'Player 2';
+function positions(t,compact=false,shared=false){
  if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
  return '<div class="positions">'+['A','B'].map(side=>{
-  const name=esc(party(t,side)),tag=compact?'<span class="sr-only">'+teams[side]+' · </span>':teams[side]+' · ';
-  return '<div class="position side-'+side+'"><strong>'+tag+name+'</strong> <p>'+esc(side==='A'?t.brief:t.aim)+'</p></div>';
+  const name=esc(party(t,side)),tag=shared?seat(side)+' · '+teams[side]:compact?'<span class="sr-only">'+teams[side]+' · </span>':teams[side]+' · ';
+  return '<div class="position side-'+side+'"><strong>'+tag+(shared?'':name)+'</strong> '+(shared?'<span class="actor-name">'+name+'</span>':'')+'<p>'+esc(side==='A'?t.brief:t.aim)+'</p></div>';
  }).join('')+'</div>';
 }
 function roleInfo(side){
- const name=party(state.topic,side);
- return (name?'<span class="actor-name">'+esc(name)+'</span>':'')+(side==='A'?'Write the clause':'Find loopholes');
+ const t=state.topic,name=party(t,side);
+ return (name?'<span class="actor-name">'+esc(name)+'</span>':'')+
+  '<span class="role-aim">'+esc(side==='A'?t.brief:t.aim)+'</span>';
 }
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
- return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
+ return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd"><div><h3>'+teams[t]+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
  (!single&&!mine?btn('Switch','switch','quiet small','','data-team="'+t+'" aria-label="Switch to '+teams[t]+'"'):'')+'</div>'+
- (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(validPhoto(p.photo)?'<img class="team-photo" alt="" src="'+p.photo+'">':'')+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
+ (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
 }
 function multiplayer(){
  dialog('Multiplayer','<div class="mode-list">'+btn('Create room','create','full','add')+btn('Join room','join','quiet full','people')+'<div class="divider">or</div><button class="textbtn" data-act="single">Play on one device</button></div>','multi');
@@ -435,11 +406,8 @@ function chooseRegion(zone){
 function sourceNote(t){
  return t?.citation?'<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.citation)+' ↗</a>':'';
 }
-function rule(t){
- if(!t.rule)return '';
- const label=state.setup==='brief'&&t.zone===state.zone?'Local rule':esc(regions[t.zone])+' · Local rule';
- return '<details class="localrule"><summary><strong>'+label+'</strong>'+icon('down')+'</summary>'+
-  '<div><p>'+esc(t.rule)+'</p>'+sourceNote(t)+'</div></details>';
+function briefIntro(t){
+ return t.intro?'<p class="brief-intro">'+esc(t.intro)+'</p>':'';
 }
 function backButton(label){
  return isHost()?'<button class="back" data-act="back" aria-label="Back to '+label+'">'+icon('arrow')+'<span><span class="back-prefix">Back to </span>'+label+'</span></button>':'';
@@ -451,9 +419,7 @@ function roomTools(){
 }
 function placeMap(){
  const host=isHost(),choice=state.mapChoice??null;
- const controls=host?'<div class="map-controls">'+
-  '<button type="button" class="textbtn pick-country" data-act="randomRegion">'+icon('dice')+'Random</button>'+
-  '<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
+ const controls=host?'<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button>':'';
  return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
   '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
   '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
@@ -470,7 +436,7 @@ function difficultyStage(){
  '<div class="level-control" style="--fraction:'+((level-1)*25)+'%">'+
  '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host?'':'disabled')+'>'+
  '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div></div></section>'+
- setupFooter(host?btn('Next step'+icon('arrow'),'nextDifficulty'):'',state.remainingCount?state.remainingCount+' new brief'+(state.remainingCount===1?'':'s'):'All played');
+ setupFooter(host?btn('Next step'+icon('arrow'),'nextDifficulty'):'');
 }
 function nearestDifficulty(value){
  const levels=levelsFor(state.zone);
@@ -504,12 +470,12 @@ function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
  const shuffle=host?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
  const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
-  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2 aria-live="polite">'+esc(t.title)+'</h2></div>'+positions(t)+briefRule(t)+'</article>';
+  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<div><h2 aria-live="polite">'+esc(t.title)+'</h2>'+briefIntro(t)+'</div></div>'+positions(t)+briefRule(t)+'</article>';
  return '<section class="panel setup brief-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content">'+shuffle+body+'</div></section>'+
   setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
 function soloTeams(){
- return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+roleInfo(t)+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
+ return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'"><span><b>'+teams[t]+'</b><small>'+roleInfo(t)+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
 }
 function rolesStage(){
  const host=isHost(),bot=!!state.solo,shared=single&&!bot;
@@ -518,7 +484,7 @@ function rolesStage(){
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
- '<details class="recap"><summary>'+esc(state.topic.title)+'</summary>'+positions(state.topic)+rule(state.topic)+'</details>'+
+ (shared?'<div class="shared-brief"><h3>'+esc(state.topic.title)+'</h3>'+briefIntro(state.topic)+positions(state.topic,false,true)+'<p class="match-rule"><span>Local rule</span> '+esc(state.topic.rule)+'</p></div>':'')+
  teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
@@ -539,30 +505,21 @@ function clock(){
 function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
-let openedTurn=-1,hintTurn=-1;
+let openedTurn=-1;
 function matchBrief(t){
- const ruleTitle=t.url?'<a href="'+esc(t.url)+'" title="'+esc(t.citation)+'" target="_blank" rel="noopener noreferrer" aria-label="Local rule source: '+esc(t.citation)+'">Local rule ↗</a>':'<b>Local rule</b>';
- return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+esc(regions[t.zone]||'')+'</span></div>'+positions(t,true)+
-  (t.rule?'<p class="match-rule">'+ruleTitle+' '+esc(t.rule)+'</p>':'')+'</aside>';
+ return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+countryFlag(t.zone)+esc(regions[t.zone]||'')+'</span></div>'+positions(t,true)+
+  (t.rule?'<p class="match-rule"><span>Local rule</span> '+esc(t.rule)+'</p>':'')+'</aside>';
 }
 function writer(id,label,limit,placeholder,value='',rows=3){
- const open=state.turn===hintTurn,starter=id==='reason'?'Try “That breaks the words … because …”':writingHint(state,sideFor(state));
- return '<div class="writer"><div class="between"><div class="writing-label" data-space="'+esc(starter)+'"><label for="'+id+'">'+label+'</label>'+
- '<p class="starter" id="starter" '+(open?'':'hidden')+'>'+esc(starter)+'</p></div>'+
- '<button type="button" data-act="hint" class="hint-toggle" aria-controls="starter" aria-expanded="'+open+'">'+icon('bulb')+'Hint</button></div>'+
+ return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
+ '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'">'+icon('bulb')+'<span>Hint</span></button></div>'+
  '<textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
-}
-function flipHint(b){
- const panel=$('#starter');if(!panel)return;
- panel.hidden=!panel.hidden;
- hintTurn=panel.hidden?-1:state.turn;
- b.setAttribute('aria-expanded',String(!panel.hidden));
 }
 function handover(){
  const r=state,shared=single&&!r.solo;
  const letter=r.phase==='sealed';
  const what=letter?'clause':r.phase==='review'?'loophole':'objection';
- const title=shared?'Pass to the '+teams[sideFor(r)]+'.':active()?'The clause is ready.':'Clause sent.';
+ const title=shared?'Pass to '+seat(sideFor(r))+'.':active()?'The clause is ready.':'Clause sent.';
  return '<section class="handover">'+icon('letter')+'<h2>'+title+'</h2>'+
  (letter&&active()?'<p>Open the clause to start the clock.</p>':'')+
  (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Client…</p>')+'</section>';
@@ -570,43 +527,74 @@ function handover(){
 function faceDown(r){
  return r.phase==='sealed'||(single&&!r.solo&&['review','reject'].includes(r.phase)&&openedTurn!==r.turn);
 }
+// Only public, revealed turns belong in the exchange. No team notes or drafts.
+function exchange(r){
+ if(faceDown(r))return '';
+ const mine=r.solo||(!single&&player()?.team);
+ const messages=[];
+ const bubble=(side,what,text)=>{
+   if(!text)return;
+   const own=side===mine;
+   const label=(own?'You · ':single&&!r.solo?seat(side)+' · ':'')+teams[side]+(what?' · '+what:'');
+   messages.push('<div class="bubble by-'+side+(own||!mine&&side==='B'?' outgoing':'')+'"><strong>'+esc(label)+'</strong><p>'+esc(text)+'</p></div>');
+ };
+ const decision=(ok,reason)=>{
+   const words=reason?'Judge · '+(ok?'Accepted':'Rejected'):'Accepted';
+   if(reason||ok)messages.push('<div class="decision"><strong>'+words+'</strong>'+(reason?'<p>'+esc(reason)+'</p>':'')+'</div>');
+ };
+ let lastStep=0;
+ const clause=(n,text)=>{
+   if(n===lastStep||!text)return;
+   lastStep=n;bubble('A','Clause '+n,text);
+ };
+ for(const a of r.attempts){
+   clause(a.step,r.rounds[a.step-1]?.contract||r.contract);
+   bubble('B','',a.move);
+   bubble('A','Objection',a.objection);
+   decision(a.valid,a.judgment);
+ }
+ if(r.phase!=='draft'&&r.rounds.length<5){
+   const n=r.rounds.length+1;
+   if(r.phase!=='over'||r.contract!==r.rounds.at(-1)?.contract)clause(n,r.contract);
+   if(r.move&&r.move!==r.attempts.at(-1)?.move){
+     bubble('B','',r.move);
+     bubble('A','Objection',r.objection);
+     if(r.verdict)decision(r.verdict.valid,r.verdict.reason);
+   }
+ }
+ if(!messages.length)return '';
+ return '<div class="exchange" role="log" aria-label="Game conversation" aria-live="off" tabindex="0">'+messages.join('')+'</div>';
+}
 function roundView(){
  const r=state,p=r.phase,my=active(),step=r.rounds.length;
  if(faceDown(r))return handover();
  const waiting=text=>'<div class="wait" role="status"><i></i>'+text+'</div>';
- const caption=(title)=>'<div class="between turn"><h2>'+title+'</h2>'+clock()+'</div>';
+ const caption=title=>'<div class="between turn"><h2>'+title+'</h2>'+clock()+'</div>';
  const pending=text=>'<div class="between turn">'+waiting(text)+clock()+'</div>';
- const details='<details class="recap"><summary>View clause</summary><p>'+esc(r.contract)+'</p></details>';
  let out='';
  if(p==='draft'){
-   out=my?caption(step?'Close the loophole.':'Write a rule for the Client.'):'';
-   if(step)out+=quote('Last loophole',r.rounds.at(-1).move,'accent');
-   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The Client must…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
-   else out+=(step?details:'')+waiting('The Company is writing the clause…');
-   return out;
- }
- if(p==='hunt'){
-   out=(my?caption('Find a loophole.'):pending('<span id="thinking">The Client is looking for a loophole…</span>'))+quote('Clause',r.contract,'clause');
+   if(!my)return waiting('The Company is writing the clause…');
+   out=caption(step?'Close the loophole.':'Write a rule for the Client.');
+   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The Client must…',r.contract,step?3:4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+ }else if(p==='hunt'){
+   if(!my)return pending('<span id="thinking">The Client is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
-   if(my)out+=writer('move','Your argument',400,'I can … because the clause only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
-   return out;
- }
- if(p==='robotError')return caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
- if(p==='review'){
-   out=(my?caption('Does it count?'):pending('The Company is reviewing your argument…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent');
-   if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
-   return out;
- }
- if(p==='reject'&&r.solo)return caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
- if(p==='reject'){
-   out=(my?caption('The Company objects.'):pending('The Client can revise or appeal…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent')+quote('Objection',r.objection,'objection');
-   if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Revise argument','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
+   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+writer('move','Your argument',400,'I can … because the clause only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
+ }else if(p==='robotError'){
+   out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
+ }else if(p==='review'){
+   if(!my)return pending('The Company is reviewing your argument…');
+   out=caption('Does it count?')+'<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
+ }else if(p==='reject'&&r.solo){
+   out=caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
+ }else if(p==='reject'){
+   if(!my)return pending('The Client can revise or appeal…');
+   out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Revise argument','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
-   out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+details+quote('Client’s argument',r.move,'accent')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
+   out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+details+quote('Client’s argument',r.move,'accent')+
-    '<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>'+
+   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+
     ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the Client…'));
  }
  return out;
@@ -619,13 +607,13 @@ function gameScreen(){
  const turn=ended?'Final score':ruling?'Judge’s decision':judging?'AI judge':yourTurn?'Your turn':teams[side]+'’s turn';
  document.title=(ended?'Game over':yourTurn?'Your turn · '+teams[side]:turn)+' — Loophole';
  const name=party(r.topic,side);
- const who=ended?pos+' / 5':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
- const top='<div class="match-head '+(ended||judging||ruling?'neutral':'team-'+side)+'"><div class="identity" role="status" aria-live="polite">'+(ended?icon('flag'):judging||ruling?icon('gavel'):portrait(side))+
- '<span><strong>'+turn+'</strong><small>'+esc(who)+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
- const track=top+(ended?'':matchBrief(r.topic));
- const result='<div class="ending">'+stars()+'<h2>'+((r.solo||(!single&&player()?.team))===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
+ const who=ended?pos+' / 5':[(yourTurn?teams[side]:shared&&!judging&&!ruling?seat(side):''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
+ const top='<div class="match-head '+(ended||judging||ruling?'neutral':'team-'+side)+'"><div class="identity" role="status" aria-live="polite">'+(ended?icon('flag'):judging||ruling?icon('gavel'):'')+
+ '<span><strong>'+turn+'</strong><small>'+esc(who)+'</small></span></div><div class="strip">'+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
+ const track=top+(ended?'':matchBrief(r.topic))+exchange(r);
+ const result='<div class="ending by-'+r.win+'">'+stars()+'<h2>'+((r.solo||(!single&&player()?.team))===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
- return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
+ return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result:'<div class="play">'+roundView()+'</div>')+'</section>';
 }
 function validateAction(){
  for(const [id,name,min] of [['draft','publish',5],['move','submit',4],['reason','reject',4]]){
@@ -633,8 +621,11 @@ function validateAction(){
    if(!field||!button)continue;
    const val=field.value.trim();
    const repeated=id==='draft'?state.rounds.some(a=>normal(a.contract)===normal(val)):id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
-   button.disabled=val.length<min||!!repeated;
-   button.title=repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':'';
+   const incomplete=blanks(field).length>0;
+   const hint=$('[data-act="hint"][aria-controls="'+id+'"] span');
+   if(hint)hint.textContent=incomplete?'Next blank':'Hint';
+   button.disabled=val.length<min||!!repeated||incomplete;
+   button.title=incomplete?'Replace the words in brackets.':repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':'';
  }
 }
 function playedKey(){return 'played:'+accountId}
@@ -652,12 +643,10 @@ function rememberBrief(){
  const ids=new Set(playedIds());ids.add(state.topic.id);
  save(playedKey(),JSON.stringify([...ids]),'localStorage');
 }
-function historyLog(){
- dialog('Match history',state.attempts.length?state.attempts.slice().reverse().map((a,i)=>'<div class="record"><h3>Round '+a.step+' · '+(a.valid?'Accepted':'Rejected')+'</h3>'+quote('Clause',state.rounds[a.step-1]?.contract||state.contract)+quote('Client’s argument',a.move,'accent')+(a.objection?quote('Objection',a.objection):'')+(a.judgment?quote('AI ruling',a.judgment):'')+'</div>').join(''):'<p>No arguments reviewed yet.</p>','history','wide');
-}
+
 function chatMessages(){
  if(!$('#messages'))return;
- $('#messages').innerHTML=state.chat.length?state.chat.map(x=>'<div class="message"><b>'+esc(x.name)+'</b><p>'+esc(x.text)+'</p></div>').join(''):'<p class="meta">Share ideas with your teammates. Only your team sees these notes in the game.</p>';
+ $('#messages').innerHTML=state.chat.length?state.chat.map(x=>'<div class="message by-'+(x.team==='A'?'A':'B')+'"><b>'+esc(x.name)+'</b><p>'+esc(x.text)+'</p></div>').join(''):'<p class="meta">Share ideas with your teammates. Only your team sees these notes in the game.</p>';
  $('#messages').scrollTop=$('#messages').scrollHeight;lastSeenChat=state.chat.at(-1)?.at||0;
 }
 function teamChat(){
@@ -697,13 +686,15 @@ function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
  const keepDetails=!changed&&previous?.topic?.id===state.topic?.id;
- const ruleOpen=keepDetails&&main.querySelector('.localrule[open]'),recapOpen=keepDetails&&main.querySelector('.recap[open]');
+ const priorThread=!changed&&main.querySelector('.exchange');
+ const keepScroll=priorThread&&priorThread.scrollHeight-priorThread.clientHeight-priorThread.scrollTop>6?priorThread.scrollTop:null;
  const expandedRule=keepDetails&&main.querySelector('.rule-toggle[aria-expanded="true"]');
  const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
    endAdvance(false);
-   hintTurn=openedTurn=-1;
+   if(previous)clearDraft(accountId,previous.gameId);
+   openedTurn=-1;
    if(previous?.gameId!==state.gameId||!previous)rememberBrief();
    if(modal.open)closeModal();
    window.scrollTo(0,0);
@@ -713,26 +704,108 @@ function render(previous){
  document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
- if(ruleOpen&&$('.localrule'))$('.localrule').open=true;
- if(recapOpen&&$('.recap'))$('.recap').open=true;
+ const thread=main.querySelector('.exchange');
+ if(thread)thread.scrollTop=keepScroll??thread.scrollHeight;
  if(keepDetails&&expandedRule&&$('.rule-toggle'))toggleRule($('.rule-toggle'));
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
  if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
  if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
- if(['randomRegion','nextRegion','random','toggleRule'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
+ if(['nextRegion','random','toggleRule'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
  tick();validateAction();
  if(changed){
-   if(!previous||(state.phase==='lobby'&&previous.phase!=='lobby'))globalThis.preloadJudge?.();
-   if(!showAdvance(previous))driveSolo();
+   const boot=!previous||(state.phase==='lobby'&&previous.phase!=='lobby');
+   const started=previous?.phase==='lobby'&&state.phase==='draft';
+   if(!recovering&&(globalThis.compactJudge?started:boot))globalThis.preloadJudge?.();
+   if(!showAdvance(previous)&&!(recovering&&state.phase==='appeal'))driveSolo();
  }
 }
+// Checkpoint one room per tab. A short-lived, account-specific backup survives
+// a discarded tab even when Safari loses the tab's session storage.
+const recoveryTTL=2*60*60*1000;
+const backupKey=owner=>'resume:'+owner;
+const jsonAt=(key,store)=>{try{return JSON.parse(safeGet(key,store))}catch{return null}};
+let tabTag='',recovering=false,restoreError='',lastCheckpoint=0;
+function ownCheckpoint(){
+ const p=jsonAt('session');
+ return p?.owner===accountId&&(!defaultRoom||p.code===defaultRoom)?p:null;
+}
+function readCheckpoint(){
+ if(!accountId)return null;
+ let p=ownCheckpoint(),auto=!!p;
+ const backup=jsonAt(backupKey(accountId),'localStorage');
+ const valid=b=>b&&b.owner===accountId&&/^[A-Z0-9]{6}$/.test(b.code)&&/^[a-f0-9]{32}$/.test(b.token)
+    &&(!defaultRoom||b.code===defaultRoom)&&(!b.at||Date.now()-b.at<recoveryTTL)
+    &&(!b.host||(b.room?.code===b.code&&b.room.keys?.[b.token]===b.room.host));
+ if(p?.host&&!p.room)p.room=jsonAt('host'); // pre-checkpoint tabs
+ if(!valid(p)){p=null;auto=false}
+ if(valid(backup)&&(!p||p.token===backup.token&&backup.at>p.at)){
+   if(!p){
+     const tag=globalThis.history?.state?.loopholeTab;
+     auto=!!(tag&&tag===backup.tag)||performance.getEntriesByType?.('navigation')?.[0]?.type==='reload';
+   }
+   p=backup;
+ }
+ if(backup?.at&&Date.now()-backup.at>=recoveryTTL)save(backupKey(accountId),'','localStorage');
+ return p?{...p,auto}:null;
+}
+function clearCheckpoint(owner=accountId,roomToken=token){
+ const key=backupKey(owner);
+ if(owner&&jsonAt(key,'localStorage')?.token===roomToken)save(key,'','localStorage');
+ save('host','');save('session','');save('draft','');
+ tabTag='';lastCheckpoint=0;restoreError='';
+}
 function remember(){
- if(!state)return;
- save('session',JSON.stringify({code,token,single,host:isHost(),name:nickname,owner:accountId}));
- if(isHost())save('host',JSON.stringify(match));
+ if(!state||!accountId||!code)return;
+ const host=isHost(),room=host?match:state;
+ if(!room||room.code!==code)return;
+ if(room.phase==='over'&&state.phase==='over'){clearCheckpoint();return}
+ if(!tabTag){
+   tabTag=uid();
+   try{history.replaceState({...history.state,loopholeTab:tabTag},'')}catch{}
+ }
+ const at=lastCheckpoint=Date.now();
+ const data={code,token,single,host,owner:accountId,tag:tabTag,at,game:room.gameId,turn:room.turn};
+ if(host)data.room=room;
+ const raw=JSON.stringify(data);
+ save('session',raw);
+ save(backupKey(accountId),raw,'localStorage');
+}
+function rememberDraft(field){
+ if(!state?.gameId||!accountId||!['draft','move','reason'].includes(field?.id))return;
+ const raw=JSON.stringify({owner:accountId,game:state.gameId,turn:state.turn,field:field.id,text:field.value.slice(0,1200),at:Date.now()});
+ save('draft',raw);
+ save('writing:'+accountId,raw,'localStorage');
+}
+function readDraft(){
+ const ok=d=>d?.owner===accountId&&d.game===state?.gameId&&d.turn===state?.turn&&typeof d.text==='string'&&Date.now()-d.at<recoveryTTL;
+ const saved=jsonAt('draft');
+ if(ok(saved))return saved;
+ const other=jsonAt('writing:'+accountId,'localStorage');
+ if(ok(other))return other;
+}
+function clearDraft(owner=accountId,id=state?.gameId){
+ save('draft','');
+ const key='writing:'+owner;
+ if(owner&&jsonAt(key,'localStorage')?.game===id)save(key,'','localStorage');
+}
+function restoreDraft(){
+ const d=readDraft();
+ if(!d||!active()||!['draft','move','reason'].includes(d.field))return;
+ if(d.field==='reason'&&state.phase==='review'){
+    openedTurn=state.turn;
+    render(state);handle('object',{});
+ }
+ const t=document.getElementById(d.field);
+ if(t){t.value=d.text;validateAction()}
+}
+function checkpointNow(){
+ if(!state||!accountId||state.phase==='over')return;
+ const writing=modal.open?modal.querySelector('#reason'):main.querySelector('textarea');
+ if(writing)rememberDraft(writing);
+ remember();
 }
 // Only animate actual navigation and shuffles. Presence, timers and controls stay live.
 function drawUpdate(prev){
@@ -777,10 +850,11 @@ async function launch(join,local,solo=false){
  }
  single=local;code=join?$('#code').value.trim().toUpperCase():makeCode();
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
- token=uid();busy=true;
+ if(join){const p=readCheckpoint();if(p&&!p.host&&p.code===code){closeModal();return restoreGame(p)}}
+ token=uid();tabTag='';busy=true;
  const submitBtn=$('#enter .btn')||$('#modal [data-act=create]');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Connecting…'}
  try{
-   const reply=await network({action:join?'join':'create',single,solo,code,token,name:nickname,photo:accountData.photo,played:playedIds()});
+   const reply=await network({action:join?'join':'create',single,solo,code,token,name:nickname,played:playedIds()});
    if(reply?.error)throw new Error(reply.error);
    closeModal();update(reply);
  }catch(e){
@@ -798,7 +872,7 @@ async function act(action,data={}){
  finally{busy=false}
 }
 async function poll(){
- if(polling||!state||busy||single&&state.phase!=='hunt'&&state.phase!=='appeal')return;
+ if(polling||!state||busy||recovering||single&&state.phase!=='hunt'&&state.phase!=='appeal')return;
  polling=true;const original=token;
  try{
    const reply=await network({action:'state',code,token});
@@ -811,7 +885,8 @@ async function poll(){
 }
 function quit(){
  endAdvance(false);
- globalThis.cancelJudgePreload?.();
+ if(globalThis.releaseJudge)globalThis.releaseJudge();else globalThis.cancelJudgePreload?.();
+ clearDraft();clearCheckpoint();
  nickname='';
  if(!single&&!isHost()&&state)remoteCall({action:'leave',code,token}).catch(()=>{});
  if($('#disconnected'))$('#disconnected').remove();closeModal();controller?.abort();clearTimeout(robotTimer);robotController?.abort();closePeer();progressText='';lastSync='';lastSeenChat=0;state=null;match=null;code='';token=uid();selfId='';single=false;save('host','');save('session','');
@@ -833,6 +908,8 @@ async function appeal(solo=false){
 }
 async function copy(s,label){try{await navigator.clipboard.writeText(s);toast(label+' copied')}catch{dialog(label,'<input aria-label="'+label+'" id="copyme" readonly value="'+esc(s)+'">','copy');$('#copyme').select()}}
 function handle(action,b){
+ const editor=({publish:'draft',submit:'move',reject:'reason'})[action];
+ if(editor&&blanks(document.getElementById(editor)).length)return toast('Replace the words in brackets.');
  switch(action){
   case 'skipAdvance':endAdvance();break;
   case 'sound':sound=!sound;save('sound',sound?'on':'off','localStorage');head();if(sound)beep();break;
@@ -841,12 +918,13 @@ function handle(action,b){
   case 'account':case 'solo':case 'multi':enterGame(action);break;
   case 'sync':b.hidden=true;recordResult(state);break;
   case 'reconnect':location.reload();break;
+  case 'resume':restoreGame();break;
+  case 'dismissResume':{const p=readCheckpoint();if(p){clearCheckpoint(accountId,p.token);clearDraft(accountId,p.game)}home();break}
   case 'signout':logOut();break;
   case 'register':authPage('create');break;
   case 'forgot':authPage('reset');break;
   case 'login':authPage('login');break;
   case 'role':act('role',{role:b.dataset.role});break;
-  case 'randomRegion':act('randomRegion');break;
   case 'setDifficulty':setDifficulty(+b.dataset.level);break;
   case 'nextDifficulty':act('nextDifficulty');break;
   case 'nextRegion':if(state.mapChoice!=null)act('nextRegion');break;
@@ -854,7 +932,7 @@ function handle(action,b){
   case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
   case 'reveal':act('reveal');break;
   case 'uncover':openedTurn=state.turn;render(state);break;
-  case 'hint':flipHint(b);break;
+  case 'hint':useHint(b);break;
   case 'pin':chooseRegion(b.dataset.id);break;
   case 'soloJudge':act('contest');break;
   case 'robotRetry':act('robotRetry');break;
@@ -887,13 +965,13 @@ function handle(action,b){
   case 'cancel':act('cancel');break;
   case 'giveup':confirmChoice('Concede the match?','The Company will win.','concede','Concede');break;
   case 'concede':act('giveup');break;
-  case 'history':historyLog();break;
   case 'chat':teamChat();break;
   case 'accept':case 'retry':case 'continue':case 'reset':act(action);break;
  }
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='difficulty')previewDifficulty(e.target);
+ else if(['draft','move','reason'].includes(e.target.id)){rememberDraft(e.target);validateAction()}
  else validateAction();
 });
 // Keep the insertion point and mobile keyboard when a writer opens a hint.
@@ -914,25 +992,55 @@ document.addEventListener('change',e=>{if(e.target.id==='difficulty')setDifficul
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
 window.addEventListener('loophole-network',e=>{if($('#status'))$('#status').textContent=e.detail.message});
 window.addEventListener('beforeunload',e=>{if(state&&!single&&isHost()&&state.players.length>1&&state.phase!=='over'){e.preventDefault();e.returnValue=''}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpointNow();else poll()});
+window.addEventListener('pagehide',checkpointNow);
+window.addEventListener('pageshow',()=>poll());
+window.addEventListener('online',()=>poll());
+setInterval(()=>{if(state&&!document.hidden&&state.phase!=='over'&&Date.now()-lastCheckpoint>=60000)remember()},60000);
 setInterval(tick,220);setInterval(poll,650);
-async function restoreGame(){
- let prior;
- try{prior=JSON.parse(safeGet('session')||'null')}catch{}
- const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
- if(reload&&prior&&prior.owner===accountId&&(!defaultRoom||prior.code===defaultRoom)){
-   try{
-     code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;
-     if(prior.host){
-       match=JSON.parse(safeGet('host'));check(match?.code===code);
-       const res=single?dispatch({action:'create',code,token,restore:true,played:playedIds()}):await remoteCall({action:'create',code,token,restore:true,played:playedIds()});
-       update(res);
-     }else update(await remoteCall({action:'join',code,token,name:prior.name,played:playedIds()}));
-     if(!state.solo&&state?.phase==='appeal'&&state.juror===selfId)await act('cancel');
-     return;
-   }catch{quit();toast('The room could not be restored. Join again or start a new game.')}
- }
- 
+function recoveryButton(){
+ const prior=readCheckpoint();
+ if(!prior)return '';
+ return '<div class="recover">'+(restoreError?'<p role="status">'+esc(restoreError)+'</p>':'')+
+  btn(prior.single?'Resume game':'Rejoin '+prior.code,'resume','quiet','history')+
+  '<button class="textbtn" data-act="dismissResume">Dismiss</button></div>';
+}
+async function restoreGame(prior=readCheckpoint()){
+ if(!prior||state||recovering||prior.owner!==accountId)return;
+ recovering=true;restoreError='';
+ const owner=accountId;
+ const legacy=prior.room;
+ code=prior.code;token=prior.token;single=!!prior.single;nickname=accountData.nickname;tabTag=prior.tag||'';
+ document.body.className='waiting';
+ bar.innerHTML='';
+ main.innerHTML='<div class="setup-stage"><div class="wait" role="status"><i></i>'+(single?'Resuming game…':'Rejoining room…')+'</div></div>';
+ try{
+   let reply;
+   if(prior.host){
+     match=legacy;
+     check(match?.code===code&&Array.isArray(match.players));
+     const q={action:'create',code,token,restore:true,played:playedIds()};
+     reply=single?dispatch(q):await remoteCall(q);
+   }else reply=await remoteCall({action:'join',code,token,name:nickname,played:playedIds()});
+   if(accountId!==owner||prior.token!==token)return;
+   if(reply?.error||reply?.room?.code!==code)throw Error(reply?.error||'Could not rejoin.');
+   await update(reply);
+   if(!state)return;
+   restoreDraft();
+   // Do not restart an interrupted model automatically. Keep the submitted
+   // move and its paused clock until the player chooses to retry.
+   if(state.phase==='appeal'&&state.juror===selfId)await act('cancel');
+ }catch(e){
+   if(owner!==accountId||prior.token!==token)return;
+   closePeer();controller?.abort();clearTimeout(robotTimer);state=null;match=null;lastSync='';
+   if(prior.host||e.message?.includes('no longer in this room')){
+     clearCheckpoint(owner,prior.token);clearDraft(owner,prior.game);
+     home();toast('That match is no longer available.');
+   }else{
+     restoreError='Couldn’t reach the host. Your place is saved.';
+     home();
+   }
+ }finally{recovering=false}
 }
 document.addEventListener('keydown',e=>{
   if(e.target?.id==='difficulty'&&['ArrowLeft','ArrowDown','ArrowRight','ArrowUp'].includes(e.key)){
