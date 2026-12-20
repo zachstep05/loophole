@@ -169,13 +169,16 @@ function board(step,wide=false,unfold=false,portraitView=false){
 }
 
 // Photos are served at display size. The same grain and tone treatment applies to every case.
-function briefArt(t,large=false){
+const photoFocus={'C-N-FR-02':88,'C-N-PH-01':89,'C-L07-15':25,'C-L05-16':64,'C-N-FR-05':54};
+function briefArt(t,large=false,index=0){
  const shot=shots[photoIndex[t.id]];
  if(!shot)return '';
  const [path,source,person]=shot,credit='Photo by '+person+' on Unsplash';
- const url='https://images.unsplash.com/'+path+'?auto=format&amp;fit=crop&amp;w='+(large?'1240':'480')+'&amp;q=84';
+ const url='https://images.unsplash.com/'+path+'?auto=format&amp;fit=crop&amp;w='+(large?'780':'400')+'&amp;q=82';
+ const focus=photoFocus[t.id]||50;
+ const loading=large&&index>2?' loading="lazy"':index===0?' fetchpriority="high"':'';
  return '<figure class="brief-art'+(large?' cover-photo':'')+'"><a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(credit)+'" title="'+esc(credit)+'">'+
-   '<img src="'+url+'" alt="" decoding="async"'+(large?' fetchpriority="high"':'')+' referrerpolicy="no-referrer"></a></figure>';
+   '<img src="'+url+'" style="object-position:50% '+focus+'%" alt="" decoding="async"'+loading+' referrerpolicy="no-referrer"></a></figure>';
 }
 
 

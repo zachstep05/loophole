@@ -31,12 +31,20 @@ function initialDifficulty(r){
   const fresh=levels.filter(n=>casesFor(r.zone,n).some(b=>!seen.has(b.id)));
   return fresh[0]??levels[0];
 }
+function isFeaturedCase(id){
+  return localById.has(id)&&typeof featuredCases!=='undefined'&&Object.hasOwn(featuredCases,id);
+}
+function openFeaturedMap(r,id){
+  // Only the pin is provisional here. Attach the local rule once the host confirms it.
+  Object.assign(r,{setup:'map',featuredId:id,fromFeed:true,zone:null,topic:null,difficulty:null,picked:false});
+}
 function confirmRegion(r){
   check(r.setup==='map'&&locations.includes(r.mapChoice),'Choose a location.');
-  if(r.fromFeed&&r.topic&&typeof featuredCases!=='undefined'&&Object.hasOwn(featuredCases,r.topic.id)){
-    const updated=feedCase(r.topic.id,r.mapChoice);
-    check(updated,'Choose a location.');
-    r.topic=updated;r.zone=r.mapChoice;r.setup='brief';return;
+  if(r.fromFeed&&r.featuredId){
+    const topic=feedCase(r.featuredId,r.mapChoice);
+    check(topic,'Choose a location.');
+    Object.assign(r,{topic,zone:r.mapChoice,difficulty:topic.level,picked:true,previews:[topic.id],setup:'brief'});
+    return;
   }
   if(r.zone!==r.mapChoice||!levelsFor(r.mapChoice).includes(r.difficulty)){
     r.zone=r.mapChoice;r.difficulty=initialDifficulty(r);r.topic=null;r.picked=false;
@@ -85,12 +93,19 @@ function dispatch(q){
   if(a==='create'&&q.single)check(q.solo===true,'Choose solo or online play.');
   if(a==='create'&&!q.restore){
     check(q.zone==null||locations.includes(q.zone),'Choose a location.');
-    const topic=q.caseId==null?null:feedCase(q.caseId,q.zone);
-    check(q.caseId==null||topic,'Choose an available brief.');
+    check(q.pickLocation==null||typeof q.pickLocation==='boolean','Choose a location.');
+    check(q.waitForPlayers==null||typeof q.waitForPlayers==='boolean','Choose a game mode.');
+    const wait=!q.single&&q.waitForPlayers===true;
+    const pickLocation=q.pickLocation||wait&&q.caseId!=null;
+    if(pickLocation)check(q.zone==null&&isFeaturedCase(q.caseId),'Choose a featured case before choosing a location.');
+    const topic=pickLocation||q.caseId==null?null:feedCase(q.caseId,q.zone);
+    check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
     match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
-    if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
+    if(pickLocation)openFeaturedMap(match,q.caseId);
+    else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
+    if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
     if(q.single)match.players.push({id:uid(),name:'Customer',team:'B'});
   }
   const r=match;
@@ -125,8 +140,11 @@ function dispatch(q){
     if(r.single)for(const p of r.players)p.name=p.team==='A'?'Company':challengerName(r.topic);
     if(r.phase!=='lobby'){
       if(savedCase)r.zone=savedCase.zone;
-    }else if(r.setup==='map'&&r.fromFeed&&savedCase){
-      r.topic=savedCase;
+    }else if(r.setup==='waiting'&&r.waitForPlayers&&!r.single){
+      // A restored invitation stays open until the host explicitly continues.
+      check(!r.fromFeed||isFeaturedCase(r.featuredId),'Choose a featured case.');
+    }else if(r.setup==='map'&&r.fromFeed&&isFeaturedCase(r.featuredId??savedCase?.id)){
+      openFeaturedMap(r,r.featuredId??savedCase.id);
     }else if(r.setup==='difficulty'&&locations.includes(r.zone)&&levelsFor(r.zone).includes(r.difficulty)){
       r.mapChoice=r.zone;
     }else if(savedCase&&['roles','brief'].includes(r.setup)){
@@ -153,10 +171,11 @@ function dispatch(q){
     // A feed selection is deliberate. New history changes Start to Replay without replacing the host's case.
     if(r.phase==='lobby'&&['brief','roles'].includes(r.setup)&&newConflict&&!r.fromFeed)drawBrief(r);
   }
-  if(now-(r.seen[me.id]||now)>18000)r.version++;
+  if(now-(r.seen[me.id]??now)>=18000)r.version++;
   r.seen[me.id]=now;
   const host=me.id===r.host;
   const team=r.single?sideFor(r):me.team;
+  const active=p=>r.single||now-r.seen[p.id]<18000;
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
   function advance(){
@@ -181,27 +200,41 @@ function dispatch(q){
   if(r.phase==='hunt'&&r.until<=now){r.left=0;end('A','Time ran out. The clause holds.')}
   if(r.phase==='appeal'&&now-r.askedAt>620000){transition('reject');r.aiError='The judge timed out. Try again or accept the rejection.'}
   if(!['state','join','create'].includes(a)){
+    if(r.phase==='lobby'&&r.setup==='waiting'){
+      check(['leave','kick','readyRoom'].includes(a),'Wait for the host to continue.');
+    }
     if(a==='leave')remove(me.id);
     else if(a==='reset'){
       check(host);transition('lobby');r.setup='brief';
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
-      else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false}
+      else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
       Object.assign(r,{rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
       if(a==='switch'){
+        check(!r.waitForPlayers||r.setup==='roles','Choose a team at the roles step.');
         check(!r.single&&['A','B'].includes(q.team));me.team=q.team;r.version++;
       }else{
         check(host,'Only the host can change this.');
         if(a==='kick')remove(q.id);
-        else if(a==='role'){
+        else if(a==='readyRoom'){
+          check(r.waitForPlayers&&!r.single&&r.setup==='waiting');
+          check(r.players.filter(active).length>=2,'Wait for another player to join.');
+          r.setup='map';r.version++;
+        }else if(a==='reopenRoom'){
+          check(r.waitForPlayers&&!r.single&&r.setup==='map');
+          r.setup='waiting';r.version++;
+        }else if(a==='role'){
           check(r.solo&&['A','B'].includes(q.role));r.solo=q.role;r.version++;
         }else if(a==='region'){
           check(r.setup==='map','Return to the map to change location.');
           check(q.zone===null||locations.includes(q.zone),'Choose a location.');
           r.mapChoice=q.zone;r.version++;
+        }else if(a==='clearCase'){
+          check(r.setup==='map'&&r.fromFeed&&r.featuredId,'Choose a featured case on the map first.');
+          r.fromFeed=false;r.previews=[];r.version++;
         }else if(a==='nextRegion'){
           confirmRegion(r);r.version++;
         }else if(a==='difficulty'){
@@ -216,7 +249,7 @@ function dispatch(q){
           check(q.id===r.topic.id,'The case changed. Check the new brief and try again.');
           r.setup='roles';r.version++;
         }else if(a==='back'){
-          const pinned=r.fromFeed&&typeof featuredCases!=='undefined'&&Object.hasOwn(featuredCases,r.topic?.id);
+          const pinned=r.fromFeed&&isFeaturedCase(r.topic?.id);
           const before={roles:'brief',brief:pinned?'map':'difficulty',difficulty:'map'}[r.setup];
           check(before);
           if(before==='difficulty'){
@@ -224,7 +257,10 @@ function dispatch(q){
             if(r.fromFeed&&localById.get(r.topic?.id)?.zone!==r.zone){r.topic=null;r.picked=false}
             r.fromFeed=false;
           }
-          if(before==='map')r.mapChoice=r.zone;
+          if(before==='map'){
+            r.mapChoice=r.zone;
+            if(pinned)openFeaturedMap(r,r.topic.id);
+          }
           r.setup=before;r.version++;
         }else if(a==='random'){
           check(r.setup==='brief','Return to the brief to change it.');
@@ -240,7 +276,7 @@ function dispatch(q){
           const selected=r.fromFeed?feedCase(r.topic?.id,r.zone):localById.get(r.topic?.id);
           check(selected&&selected.zone===r.zone&&selected.level===r.difficulty,'Choose a brief from the selected location.');
           r.topic=selected;
-          check(['A','B'].every(t=>r.players.some(p=>p.team===t&&(r.single||now-r.seen[p.id]<18000))),'You need a player on each team.');
+          check(['A','B'].every(t=>r.players.some(p=>p.team===t&&active(p))),'You need a player on each team.');
           check(!q.id||q.id===r.topic.id,'The case changed. Check the new brief and try again.');
           if(briefCounts(r).has(r.topic.id))check(q.replay===true&&q.id===r.topic.id,'This case has been played. Choose another or confirm a replay.');
           markBriefPlayed(r);
@@ -278,14 +314,22 @@ function dispatch(q){
       }else throw Error('That action is no longer available.');
     }
   }
+  if(!r.fromFeed)delete r.featuredId;
   if(r.single)r.players[1].name=challengerName(r.topic);
   const {keys,seen,chat,playedBy,previews,...rest}=r;
   const unavailable=[...briefCounts(r).keys()].sort();
   const replay=r.phase==='lobby'&&unavailable.includes(r.topic?.id);
   // Shuffle counts the current fresh preview too, even if it came from outside the local deck.
-  const extraPreview=r.fromFeed&&!replay&&localById.get(r.topic?.id)?.zone!==r.zone;
+  const extraPreview=r.fromFeed&&!!r.topic&&!replay&&localById.get(r.topic.id)?.zone!==r.zone;
   const remainingCount=r.phase==='lobby'?casesFor(r.zone,r.difficulty).filter(b=>!unavailable.includes(b.id)).length+Number(extraPreview):0;
-  const room={...rest,unavailable:host?unavailable:[],remainingCount,replay,players:r.players.map(p=>({...p,away:!r.single&&now-seen[p.id]>18000})),chat:chat.filter(c=>c.team===team)};
+  const room={...rest,unavailable:host?unavailable:[],remainingCount,replay,players:r.players.map(p=>({...p,away:!active(p)})),chat:chat.filter(c=>c.team===team)};
+  if(r.waitForPlayers&&r.phase==='lobby'&&r.setup!=='roles'){
+    for(const p of room.players)delete p.team;
+    if(r.setup==='waiting'){
+      delete room.featuredId;
+      Object.assign(room,{fromFeed:false,zone:null,mapChoice:null,topic:null,difficulty:null,picked:false,replay:false,remainingCount:0});
+    }
+  }
   // Keep the clause off the other side's device until somebody there opens it.
   if(r.phase==='sealed'&&(r.single?r.solo!=='A':me.team==='B'))room.contract='';
   return {now,room:JSON.parse(JSON.stringify(room)),me:me.id};

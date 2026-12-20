@@ -90,6 +90,29 @@ async function updateAccount({nickname:name}){
  catch{throw Error('Could not save your profile. Check your connection and retry.')}
  accountData={...accountData,nickname:values.nickname};nickname=values.nickname;head();
 }
+let signingOut=false;
+function askSignOut(){
+ const prompt=$('#signout-confirm');
+ if(!accountId||signingOut||prompt.open)return;
+ prompt.querySelector('.error').textContent='';
+ prompt.oncancel=e=>{if(signingOut)e.preventDefault()};
+ prompt.onclick=e=>{
+   if(e.target!==prompt||signingOut)return;
+   const r=prompt.getBoundingClientRect();
+   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)prompt.close();
+ };
+ prompt.showModal();
+}
+async function confirmSignOut(){
+ const prompt=$('#signout-confirm');
+ if(!prompt.open||signingOut||!accountId)return;
+ signingOut=true;
+ const actions=prompt.querySelectorAll('button');
+ actions.forEach(b=>b.disabled=true);
+ try{await logOut();prompt.close()}
+ catch{prompt.querySelector('.error').textContent='Could not sign out. Please try again.'}
+ finally{signingOut=false;actions.forEach(b=>b.disabled=false)}
+}
 async function logOut(){
  prospectiveNick='';clearDraft(accountId,readCheckpoint()?.game);clearCheckpoint(accountId,readCheckpoint()?.token||token);
  save(backupKey(accountId),'','localStorage');save('writing:'+accountId,'','localStorage');
@@ -114,6 +137,7 @@ async function finishAuth(){
 function accountChange(user){
  stopAccount?.();stopAccount=null;
  const old=accountId;
+ if($('#signout-confirm')?.open&&old!==user?.uid)$('#signout-confirm').close();
  accountData=null;accountId=user?.uid||'';
  authIssue='';
  if(state&&old!==accountId){clearDraft(old);clearCheckpoint(old);quit()}
@@ -219,7 +243,7 @@ function openProfile() {
       '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button>'+
       '<div id="pf-status" class="pf-status" role="status"></div></form>'+
       track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+
-      '<div class="pf-footer"><div id="pf-out-status" class="pf-status" role="status"></div>'+
+      '<div class="pf-footer">'+
         '<button type="button" id="pf-out">'+icon('exit')+'Sign out</button></div></div>',
     'profile','wide pf-sheet');
 
@@ -273,14 +297,7 @@ function openProfile() {
     } catch (e) { message(e.message || 'Could not save your changes.',true); }
     finally { waiting = false; refresh(); }
   };
-  signOut.onclick = async () => {
-    if (waiting) return;
-    const notice=get('out-status');
-    waiting = true; refresh(); message('Signing out…',false,notice);
-    try { await logOut(); if (form.isConnected) closeModal(); }
-    catch (e) { message(e.message || 'Could not sign out.',true,notice); }
-    finally { waiting = false; refresh(); }
-  };
+  signOut.onclick = () => { if (!waiting) askSignOut(); };
   refresh();
 }
 
@@ -331,72 +348,27 @@ function useHint(button){
 }
 
 
-// The home map can launch a featured case or a local selection by difficulty.
+// Home shows the entire featured collection. Saved results move to the end.
 let shelf=null;
-function prepareShelf(){
- const seen=new Set(playedIds()),all=Object.keys(featuredCases);
- const fresh=all.filter(id=>!seen.has(id));
- const ids=fresh.length?fresh:all;
- if(!shelf||shelf.owner!==accountId)shelf={owner:accountId,scroll:0,zone:null,picked:null};
- shelf.deck=ids;
- shelf.seen=seen;
- if(!ids.includes(shelf.id))shelf.id=ids[0];
- if(shelf.picked&&!ids.includes(shelf.picked))shelf.picked=null;
-}
-function spotlight(){
- const t=localById.get(shelf.id);
- const arrows=shelf.deck.length<2?'':'<div class="feature-arrows">'+
-  hexagon('previousCase','arrow','Previous featured case')+hexagon('nextCase','arrow','Next featured case')+'</div>';
- return '<article class="spotlight"><div class="spot-copy"><div aria-live="polite"><h2>'+esc(t.title)+'</h2>'+
-  '<p>'+esc(featuredCases[t.id][0])+'</p></div><div class="spot-actions">'+
-  btn(shelf.seen.has(t.id)?'Replay case':'Play case','openCase','','arrow','data-id="'+t.id+'"')+'</div></div>'+
-  '<div class="spot-picture">'+briefArt(t,true)+'</div>'+arrows+'</article>';
-}
-function homeMap(){
- const chosen=shelf.picked&&localById.get(shelf.picked);
- const tag=chosen?'<div class="case-tag">'+esc(chosen.title)+hexagon('clearCase','x','Clear selected case')+'</div>':'';
- return tag+placeMap(true);
+function caseCard(t,index){
+ const route='data-id="'+t.id+'"',heading='featured-'+t.id;
+ return '<article class="case-card" aria-labelledby="'+heading+'">'+briefArt(t,true,index)+
+  '<div class="case-copy"><h3 id="'+heading+'">'+esc(t.title)+'</h3>'+
+  '<p>'+esc(featuredCases[t.id][0])+'</p><div class="case-actions">'+
+  btn('Play solo','playSolo','small','',route)+
+  btn('Play with friends','playFriends','small quiet','',route)+
+  '</div></div></article>';
 }
 function feedPage(){
- prepareShelf();
+ if(shelf?.owner!==accountId)shelf={owner:accountId,scroll:0};
+ const played=new Set(playedIds());
+ const ids=Object.keys(featuredCases).sort((a,b)=>Number(played.has(a))-Number(played.has(b)));
  const invited=defaultRoom&&new URLSearchParams(location.search).get('room');
  return '<div class="feed">'+recoveryButton()+
   '<section class="room-banner"><h2>Play with friends</h2><div>'+
   btn('Create room','create','','add')+btn(invited?'Join '+defaultRoom:'Join room','join','quiet')+
-  '</div></section><div id="spotlight">'+spotlight()+'</div>'+
-  '<section id="home-map" tabindex="-1" aria-label="Play by location">'+homeMap()+'</section></div>';
-}
-function refreshHomeMap(scroll=false,focus=''){
- const node=$('#home-map');
- if(!node)return;
- node.innerHTML=homeMap();
- if(scroll){
-   node.focus({preventScroll:true});
-   node.scrollIntoView?.({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- }else if(focus)node.querySelector('[data-id="'+focus+'"]')?.focus({preventScroll:true});
-}
-function feedAction(action,button){
- if(state||!accountId||!shelf)return;
- if(action==='previousCase'||action==='nextCase'){
-   const d=shelf.deck,step=action==='nextCase'?1:-1;
-   shelf.id=d[(d.indexOf(shelf.id)+step+d.length)%d.length];
-   if(shelf.picked){shelf.picked=null;refreshHomeMap()}
-   $('#spotlight').innerHTML=spotlight();
-   $('#spotlight [data-act="'+action+'"]')?.focus({preventScroll:true});
- }else if(action==='openCase'||action==='openMap'||action==='clearCase'){
-   shelf.picked=action==='openCase'?shelf.id:null;
-   if(action==='openCase')shelf.zone=null;
-   refreshHomeMap(action!=='clearCase');
- }else if(action==='homeMode'&&locations.includes(shelf.zone)){
-   const zone=shelf.zone;
-   const t=shelf.picked?caseAt(shelf.picked,zone):null;
-   const location='<div class="case-preview">'+countryFlag(zone)+esc(regions[zone])+'</div>';
-   const summary=t?briefIntro(t)+positions(t)+'<p class="match-rule"><span>Local rule</span> '+esc(t.rule)+'</p>':'';
-   const route='data-zone="'+zone+'"'+(t?' data-id="'+t.id+'"':'');
-   dialog(t?esc(t.title):'Choose a mode',location+summary+'<div class="play-options">'+
-     btn('Single player','chooseSolo','full','solo',route)+
-     btn('Multiplayer','chooseRoom','quiet full','people',route)+'</div>','chooseMode','case-picker');
- }
+  '</div></section><section class="featured" aria-labelledby="featured-title"><h2 id="featured-title">Featured cases:</h2>'+
+  '<div class="case-grid">'+ids.map((id,i)=>caseCard(localById.get(id),i)).join('')+'</div></section></div>';
 }
 
 
@@ -437,7 +409,6 @@ function head(){
  const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
  const left=state?'<div class="brand">'+logotype()+'</div>':'<h1 class="brand">'+logotype()+'</h1>';
  const right=state?soundButton+hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game'):
-    '<button class="map-link" data-act="openMap" aria-label="Play by map">'+icon('globe')+'<span>Map</span></button>'+
     soundButton+profileButton();
  bar.innerHTML=left+'<div class="toolrow">'+right+'</div>';
 }
@@ -460,33 +431,36 @@ function roomForm(){
  $('#code').focus();
 }
 function party(t,side){return side==='A'?t?.company:t?.client}
+function argumentFor(t,side){
+ return t.stances?.[side==='A'?0:1]||(side==='A'?t.brief:t.aim);
+}
 function positions(t){
  if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
  return '<div class="positions">'+['A','B'].map(side=>{
   const name=side==='A'?'Company':challengerName(t);
-  return '<div class="position side-'+side+'"><strong>'+name+'</strong><span class="actor-name">'+esc(party(t,side))+'</span><p>'+esc(side==='A'?t.brief:t.aim)+'</p></div>';
+  return '<div class="position side-'+side+'"><strong>'+name+'</strong><span class="actor-name">'+esc(party(t,side))+'</span><p>'+esc(argumentFor(t,side))+'</p></div>';
  }).join('')+'</div>';
 }
 function roleAction(side){
- return ' <span class="role-action">'+(side==='A'?'Write the clause':'Find a loophole')+'</span>';
+ return ' <span class="role-action">'+(side==='A'?'Write the rule':'Find a loophole')+'</span>';
 }
 function roleInfo(side){
  const t=state.topic,name=party(t,side);
  return (name?'<span class="actor-name">'+esc(name)+'</span>':'')+
   '<span class="role-aim">'+esc(side==='A'?t.brief:t.aim)+'</span>';
 }
+function rosterMember(p){
+ const kick=isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'';
+ return '<div class="member">'+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+kick+'</div>';
+}
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
- return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd"><div><h3>'+teams[t]+roleAction(t)+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
- (!single&&!mine?btn('Switch','switch','quiet small','','data-team="'+t+'" aria-label="Switch to '+teams[t]+'"'):'')+'</div>'+
- (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
+ return '<section class="team t'+t+(mine?' mine':'')+'"><button type="button" data-act="switch" data-team="'+t+'" class="team-choice" aria-pressed="'+mine+'">'+
+  '<span class="team-title">'+teams[t]+roleAction(t)+'</span><span class="meta">'+roleInfo(t)+'</span>'+icon('check')+'</button>'+
+  '<div class="roster">'+(members.map(rosterMember).join('')||'<span class="meta">No players yet</span>')+'</div></section>';
 }
 function chooseRegion(zone){
- if(!state){
-   if(!accountId||!shelf||!locations.includes(zone))return;
-   shelf.zone=shelf.zone===zone?null:zone;
-   refreshHomeMap(false,zone);return;
- }
+ if(!state)return;
  if(!isHost())return toast('The host chooses the location.');
  act('region',{zone:state.mapChoice===zone?null:zone});
 }
@@ -497,36 +471,40 @@ function briefIntro(t){
  return t.intro?'<p class="brief-intro">'+esc(t.intro)+'</p>':'';
 }
 function backButton(label){
- return isHost()?'<button class="back" data-act="back" aria-label="Back to '+label+'">'+icon('arrow')+'<span><span class="back-prefix">Back to </span>'+label+'</span></button>':'';
+ return isHost()||label==='home'?'<button class="back" data-act="'+(label==='home'?'homeMap':'back')+'" aria-label="Back to '+label+'">'+icon('arrow')+'<span><span class="back-prefix">Back to </span>'+label+'</span></button>':'';
 }
 function roomStatus(connection=peerStatus()){
  if(connection.state==='connecting')return 'Connecting…';
  if(connection.state==='offline'||connection.state==='local'&&isHost())return connection.message;
- const here=state.players.filter(p=>!p.away).length;
- if(!isHost()&&state.players.some(p=>p.id===state.host&&p.away))return 'Waiting for the host to reconnect…';
- return here>1?here+' players in the room':'Waiting for players to join';
+ if(!isHost()){
+   if(state.players.some(p=>p.id===state.host&&p.away))return 'Waiting for the host to reconnect…';
+   return 'Waiting for the host to start setup…';
+ }
+ const count=state.players.filter(p=>!p.away).length;
+ return count<2?'Waiting for players to join…':count+' players in the room';
 }
 function updateRoomStatus(connection){
  const status=$('#status');
  if(status&&state?.phase==='lobby'&&!single)status.textContent=roomStatus(connection);
 }
-function roomTools(){
- if(single)return '';
- return '<div class="room-tools"><span class="room-key">Game code <strong class="roomcode">'+esc(code)+'</strong></span>'+
- '<span class="net" id="status" role="status">'+esc(roomStatus())+'</span></div>';
+function waitingRoom(){
+ const activeCount=state.players.filter(p=>!p.away).length;
+ return '<section class="waiting-room"><h2>Game code</h2><strong class="roomcode">'+esc(code)+'</strong>'+
+  '<p class="net" id="status" role="status">'+esc(roomStatus())+'</p>'+
+  '<div class="arrivals" aria-label="Players in this room">'+state.players.map(rosterMember).join('')+'</div>'+
+  (isHost()?btn('Everyone’s here'+icon('arrow'),'readyRoom','','',activeCount<2?'disabled':''):'')+'</section>';
 }
-function placeMap(home=false){
- const host=home||isHost(),choice=home?shelf.zone:state.mapChoice??null;
- const controls=host?'<div class="map-next"><small>Your choice sets which local rules apply.</small><button type="button" class="btn next-region" data-act="'+(home?'homeMode':'nextRegion')+'" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
- return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
-  (!home&&state.fromFeed&&state.topic?'<p class="picked-case">'+esc(state.topic.title)+'</p>':'')+
+function placeMap(){
+ const host=isHost(),choice=state.mapChoice??null,t=localById.get(state.featuredId);
+ const pin=t?'<div class="case-tag">'+esc(t.title)+(host?hexagon('clearCase','x','Clear case and choose by difficulty'):'')+'</div>':'';
+ const controls=host?'<div class="map-next"><small>Your choice sets which local rules apply.</small><button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
+ return '<section class="atlas"><header>'+pin+'<h2>Where are we playing?</h2>'+
   '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?countryFlag(choice)+esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
   '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
 }
 function setupFooter(action,extra=''){
  const status=action||'<span class="meta">Waiting for the host…</span>';
- return '<footer class="setup-footer"><div class="location" aria-live="polite">'+countryFlag(state.zone)+
-  '<div>'+esc(regions[state.zone])+(extra?'<small>'+esc(extra)+'</small>':'')+'</div></div>'+status+'</footer>';
+ return '<footer class="setup-footer">'+(extra?'<span class="meta">'+esc(extra)+'</span>':'')+status+'</footer>';
 }
 const levelName=['','Low','Medium','High'];
 function difficultyStage(){
@@ -564,16 +542,13 @@ function setDifficulty(value){
  if(slider)snapDifficulty(slider,level);
  if(level!==state.difficulty)act('difficulty',{level});
 }
-function briefRule(t){
- // The hidden copy still takes up its natural height, including wrapped citations.
- return '<div class="rule-slot"><button class="rule-toggle" type="button" data-act="toggleRule" aria-controls="local-copy" aria-expanded="false"><strong>Local rule</strong>'+icon('down')+'</button>'+
-  '<div class="rule-copy" id="local-copy" aria-hidden="true" inert><p>'+esc(t.rule)+'</p>'+sourceNote(t)+'</div></div>';
+function localRuleLabel(t){
+ const country=regions[t?.zone];
+ return 'Local rule'+(country?' ('+esc(country)+')':'');
 }
-function toggleRule(button){
- const expanded=button.getAttribute('aria-expanded')!=='true',copy=$('#local-copy');
- button.setAttribute('aria-expanded',String(expanded));
- copy.setAttribute('aria-hidden',String(!expanded));
- copy.inert=!expanded;
+function briefRule(t){
+ return '<div class="rule-slot"><strong>'+localRuleLabel(t)+'</strong>'+
+ '<p>'+esc(t.rule)+'</p>'+sourceNote(t)+'</div>';
 }
 function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
@@ -590,17 +565,21 @@ function rolesStage(){
  const host=isHost(),bot=!!state.solo;
  const ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away));
  const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
- const teamsBlock=bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
+ const teamsBlock=bot?soloTeams():'<div class="teams" role="group" aria-label="Choose a side">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(bot?'Choose your role':'Choose your side')+'</h2>'+
- (state.fromFeed?'<p class="picked-case">'+esc(state.topic.title)+'</p>'+(!host?briefIntro(state.topic):''):'')+
- teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
+ briefIntro(state.topic)+teamsBlock+
+ '<p class="win-condition">The '+teams.B+' needs five loopholes. The Company wins if time runs out.</p>'+
+ '<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
  const step=state.setup||'map';
+ if(step==='waiting')return waitingRoom();
  const stage=step==='map'?placeMap():step==='difficulty'?difficultyStage():step==='brief'?briefStage():rolesStage();
- const nav=step==='map'||!isHost()?'':'<nav class="setup-nav" aria-label="Setup controls">'+backButton({difficulty:'map',brief:state.fromFeed&&Object.hasOwn(featuredCases,state.topic?.id)?'map':'difficulty',roles:'brief'}[step])+'</nav>';
- return roomTools()+'<div class="setup-stage at-'+step+'">'+nav+stage+'</div>';
+ const target={map:'home',difficulty:'map',brief:state.fromFeed&&Object.hasOwn(featuredCases,state.topic?.id)?'map':'difficulty',roles:'brief'}[step];
+ const room=step==='map'&&isHost()&&!single&&state.waitForPlayers?'<button class="back" data-act="reopenRoom">Waiting room</button>':'';
+ const nav=step!=='map'&&!isHost()?'':'<nav class="setup-nav" aria-label="Setup controls">'+backButton(target)+room+'</nav>';
+ return '<div class="setup-stage at-'+step+'">'+nav+stage+'</div>';
 }
 function remaining(){return Math.max(0,Math.ceil((state.phase==='hunt'?state.until-Date.now()-delta:state.left)/1000))}
 function tick(){
@@ -616,7 +595,7 @@ function quote(label,text,style=''){
 }
 function matchBrief(t){
  return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+countryFlag(t.zone)+esc(t.zone||'')+'</span></div>'+briefIntro(t)+positions(t)+
-  (t.rule?'<p class="match-rule"><span>Local rule</span> '+esc(t.rule)+'</p>':'')+'</aside>';
+  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</aside>';
 }
 function writer(id,label,limit,placeholder,value='',rows=3){
  const saved=readDraft(),draft=saved?.field===id?saved:null;
@@ -680,18 +659,18 @@ function roundView(){
  let out='';
  if(p==='draft'){
    if(!my)return waiting('The Company is writing the clause…');
-   out=caption(step?'Close the loophole.':'What must the '+teams.B+' do?');
-   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The '+teams.B+' must…',r.contract,step?3:4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   out=caption(step?'Close the loophole.':'Set the rule.');
+   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Keep your rule and block their last move…':'Write one rule that stops the '+teams.B+' getting their way…',r.contract,step?3:4)+'<div class="foot">'+btn('Send clause','publish','','','disabled')+'</div>';
  }else if(p==='hunt'){
    if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
-   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+writer('move','Your argument',400,'I can … because the clause only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
+   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+writer('move','Your argument',400,'I can still … because your rule only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
  }else if(p==='robotError'){
    out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  }else if(p==='review'){
    if(!my)return pending('The Company is reviewing your argument…');
-   out=caption('Does the clause allow it?')+'<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
+   out=caption('Does their argument hold up?')+'<p class="review-test">Does their move follow the exact words and still beat your rule?</p><div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
  }else if(p==='reject'&&r.solo){
    out=caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  }else if(p==='reject'){
@@ -741,7 +720,10 @@ function playedIds(){
  // Existing Firebase results have unique titles and regions, including pre-redesign games.
  const games=new Set(Object.values(accountData?.games||{}).map(g=>g.title+'|'+(g.region==='EW'?'UK':g.region)));
  const ids=new Set(stored);
- for(const b of briefs)if(games.has(b.title+'|'+(b.zone||'Worldwide')))ids.add(b.id);
+ for(const b of briefs){
+   if(games.has(b.title+'|'+(b.zone||'Worldwide'))||
+     (Object.hasOwn(featuredCases,b.id)&&locations.some(zone=>games.has(b.title+'|'+zone))))ids.add(b.id);
+ }
  return [...ids].filter(id=>briefsById.has(id));
 }
 function rememberBrief(){
@@ -791,10 +773,8 @@ function showAdvance(previous){
 function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
- const keepDetails=!changed&&previous?.topic?.id===state.topic?.id;
  const priorThread=!changed&&main.querySelector('.exchange');
  const keepScroll=priorThread&&priorThread.scrollHeight-priorThread.clientHeight-priorThread.scrollTop>6?priorThread.scrollTop:null;
- const expandedRule=keepDetails&&main.querySelector('.rule-toggle[aria-expanded="true"]');
  const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
@@ -811,11 +791,10 @@ function render(previous){
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
  const thread=main.querySelector('.exchange');
  if(thread)thread.scrollTop=keepScroll??thread.scrollHeight;
- if(keepDetails&&expandedRule&&$('.rule-toggle'))toggleRule($('.rule-toggle'));
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
  if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
  if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
- if(['nextRegion','random','toggleRule'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
+ if(['nextRegion','random'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
@@ -914,7 +893,7 @@ function checkpointNow(){
 // Only animate actual navigation and shuffles. Presence, timers and controls stay live.
 function drawUpdate(prev){
  const room=state;
- const steps=['map','difficulty','brief','roles'];
+ const steps=['waiting','map','difficulty','brief','roles'];
  // Keep the live range in place when presence changes or the host picks a level.
  if(prev?.phase==='lobby'&&room.phase==='lobby'&&prev.setup==='difficulty'&&room.setup==='difficulty'){
    const slider=main.querySelector('#difficulty');
@@ -953,7 +932,7 @@ function update(res){
  if(lastSync!==sync||!prev||reconnecting){lastSync=sync;reconnecting=false;remember();return drawUpdate(prev)}
 }
 function network(q){return single?Promise.resolve(dispatch(q)):remoteCall(q)}
-async function launch(join,local,caseId,zone){
+async function launch(join,local,caseId,trigger){
  if(busy)return;
  if(!accountId||!accountData?.nickname)return authPage();
  if(!local){
@@ -966,10 +945,10 @@ async function launch(join,local,caseId,zone){
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
  if(join){const p=readCheckpoint();if(p&&!p.host&&p.code===code){closeModal();return restoreGame(p)}}
  token=uid();tabTag='';busy=true;
- const submitBtn=local?null:$('#enter .btn')||$('#modal [data-act=chooseRoom]')||$('.room-banner [data-act=create]');
+ const submitBtn=local?null:$('#enter .btn')||trigger||$('.room-banner [data-act=create]');
  const priorText=submitBtn?.innerHTML;if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Connecting…'}
  try{
-   const reply=await network({action:join?'join':'create',single,solo:single,code,token,caseId,zone,name:nickname,played:playedIds()});
+   const reply=await network({action:join?'join':'create',single,solo:single,code,token,caseId,pickLocation:!!caseId,waitForPlayers:!single&&!join,name:nickname,played:playedIds()});
    if(reply?.error)throw new Error(reply.error);
    closeModal();update(reply);
  }catch(e){
@@ -1029,14 +1008,22 @@ function handle(action,b){
   case 'skipAdvance':endAdvance();break;
   case 'sound':sound=!sound;save('sound',sound?'on':'off','localStorage');head();if(sound)beep();break;
   case 'close':closeModal();break;
-  case 'openCase':case 'openMap':case 'previousCase':case 'nextCase':case 'clearCase':case 'homeMode':feedAction(action,b);break;
-  case 'chooseSolo':case 'chooseRoom':launch(false,action==='chooseSolo',b.dataset.id,b.dataset.zone);break;
+  case 'playSolo':case 'playFriends':
+   if(!state&&Object.hasOwn(featuredCases,b.dataset.id))launch(false,action==='playSolo',b.dataset.id,b);
+   break;
+  case 'clearCase':case 'readyRoom':case 'reopenRoom':act(action);break;
+  case 'homeMap':
+    if(!single&&isHost()&&state.players.length>1)confirmChoice('Close the room?','This ends the session for everyone.','quit','Close room');
+    else quit();
+    break;
   case 'account':case 'solo':enterGame(action);break;
   case 'sync':b.hidden=true;recordResult(state);break;
   case 'reconnect':location.reload();break;
   case 'resume':restoreGame();break;
   case 'dismissResume':{const p=readCheckpoint();if(p){clearCheckpoint(accountId,p.token);clearDraft(accountId,p.game)}home();break}
-  case 'signout':logOut();break;
+  case 'signout':askSignOut();break;
+  case 'cancelSignout':if(!signingOut)$('#signout-confirm').close();break;
+  case 'confirmSignout':confirmSignOut();break;
   case 'register':authPage('create');break;
   case 'forgot':authPage('reset');break;
   case 'login':authPage('login');break;
@@ -1053,8 +1040,7 @@ function handle(action,b){
   case 'robotRetry':act('robotRetry');break;
   case 'create':launch(false,false);break;
   case 'join':roomForm(true);break;
-  case 'switch':act('switch',{team:b.dataset.team});break;
-  case 'toggleRule':toggleRule(b);break;
+  case 'switch':if(player()?.team!==b.dataset.team)act('switch',{team:b.dataset.team});break;
   case 'random':
     if(state.remainingCount===1&&!state.replay)confirmChoice('Shuffle past briefs?','This is the last new brief at this difficulty.','shufflePlayed','Shuffle');
     else act('random',{replay:!state.remainingCount});
@@ -1064,7 +1050,7 @@ function handle(action,b){
     if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
     act('start',{id:state.topic.id,replay:state.replay});break;
   case 'object':
-    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote(teams.B+'’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'Which words does the '+teams.B+' break?','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
+    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote(teams.B+'’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'Quote the words they broke and explain why.','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
     $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
