@@ -8,10 +8,11 @@ const normal=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const sideFor=r=>['draft','review'].includes(r.phase)?'A':'B';
 function dispatch(q){
   const {action:a,token}=q,now=Date.now();
+  const avatar=()=>typeof q.photo==='string'&&q.photo.length<=32000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(q.photo)?q.photo:'';
   check(/^[a-f0-9]{32}$/.test(token),'Invalid player ID.');
   if(a==='create'&&!q.restore){
-    let person={id:uid(),team:'A',name:q.single?'Contractors':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,phase:'lobby',topic:briefs[0],seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
+    let person={id:uid(),photo:avatar(),team:'A',name:q.single?'Contractors':entry(q.name,20)};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single&&q.solo?'B':'',zone:'',phase:'lobby',topic:briefs[0],seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
     if(q.single)match.players.push({id:uid(),name:'Contractees',team:'B'});
   }
   const r=match;
@@ -22,7 +23,7 @@ function dispatch(q){
     const name=entry(q.name,20);
     check(!r.players.some(p=>normal(p.name)===normal(name)),'That nickname is taken.');
     const count=r.players.filter(p=>p.team==='A').length;
-    me={id:uid(),name,team:count*2>=r.players.length?'B':'A'};
+    me={id:uid(),name,photo:avatar(),team:count*2>=r.players.length?'B':'A'};
     r.players.push(me);r.keys[token]=me.id;r.version++;
   }
   check(me,'You are no longer in this room.');
@@ -65,25 +66,34 @@ function dispatch(q){
       }else{
         check(host,'Only the host can change this.');
         if(a==='kick')remove(q.id);
-        else if(a==='time'){check([30,60,90,120,180,300].includes(q.seconds));r.seconds=q.seconds;r.version++}
+        else if(a==='role'){
+          check(r.solo&&['A','B'].includes(q.role));r.solo=q.role;r.version++;
+        }else if(a==='region'){
+          const topic=briefs.find(x=>!q.zone||x.zone===q.zone);
+          check(topic,'No cases available.');r.zone=q.zone;r.topic=topic;r.version++;
+        }else if(a==='time'){check([30,60,90,120,180,300].includes(q.seconds));r.seconds=q.seconds;r.version++}
         else if(a==='topic'){
           const chosen=q.id?briefs.find(x=>x.id===q.id):{title:entry(q.title,56),brief:entry(q.brief,360,8),subject:'Custom brief'};
-          check(chosen);r.topic=chosen;r.version++;
+          check(chosen&&(!r.solo||chosen.id));if(r.zone&&chosen.zone!==r.zone)r.zone='';r.topic=chosen;r.version++;
         }else if(a==='start'){
           check(['A','B'].every(t=>r.players.some(p=>p.team===t&&(r.single||now-r.seen[p.id]<18000))),'You need a player on each team.');
-          transition('draft');
+          r.gameId=uid();transition('draft');
         }else throw Error('Return to the lobby to set up your game.');
       }
     }else{
       check(q.turn===r.turn&&r.phase!=='over');check(team===sideFor(r),'It’s the other team’s turn.');
       if(a==='publish'&&r.phase==='draft'){
-        const c=entry(q.text,1200,5);
+        const c=entry(q.text,r.solo==='B'?2700:1200,5);
         check(!r.rounds.some(p=>normal(c)===normal(p.contract)),'Revise the contract to close the last loophole.');
         r.contract=c;r.move='';r.objection='';r.verdict=null;r.left=r.seconds*1000;transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
         const move=entry(q.text,400,4);
         check(!r.attempts.some(p=>normal(p.move)===normal(move)),'That move was already tried. Find a different one.');
-        r.move=move;r.left=r.until-now;r.aiError='';transition('review');
+        r.move=move;r.left=r.until-now;r.aiError='';if(r.solo){r.juror=me.id;r.askedAt=now;transition('appeal')}else transition('review');
+      }else if(a==='robotFailed'&&r.solo==='A'&&r.phase==='hunt'){
+        r.left=r.until-now;transition('robotError');
+      }else if(a==='robotRetry'&&r.solo==='A'&&r.phase==='robotError'){
+        transition('hunt');r.until=now+r.left;
       }else if(a==='giveup'&&r.phase==='hunt')end('A','The contractees conceded. The contract holds.');
       else if(a==='accept'&&r.phase==='review')advance();
       else if(a==='reject'&&r.phase==='review'){r.objection=entry(q.text,350,4);transition('reject')}
@@ -91,7 +101,7 @@ function dispatch(q){
       else if(a==='contest'&&r.phase==='reject'){r.juror=me.id;r.askedAt=now;r.aiError='';transition('appeal')}
       else if(a==='cancel'&&r.phase==='appeal'){
         check(r.juror===me.id||now-r.askedAt>30000);
-        r.aiError=q.failed?'AI unavailable on this device. Try again or accept the rejection.':'';transition('reject');
+        r.aiError=q.failed?'The judge could not run. Check your connection and try again.':'';transition('reject');
       }else if(a==='verdict'&&r.phase==='appeal'){
         check(r.juror===me.id&&typeof q.valid==='boolean');r.verdict={valid:q.valid,reason:entry(q.reason,700,2)};transition('ruling');
       }else if(a==='continue'&&r.phase==='ruling'){
