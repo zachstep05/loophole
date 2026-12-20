@@ -20,7 +20,7 @@ const shapes={
 };
 function icon(n){return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(n==='add'?2:1.8)+'" aria-hidden="true"><path d="'+shapes[n]+'"/></svg>'}
 function logotype(){
- return '<span class="logo">Loophole<span>.</span></span>';
+ return '<span class="logo">Loophole.</span>';
 }
 function portrait(side){
  return '<span aria-hidden="true" class="portrait p'+side+'">'+icon(side==='A'?'edit':'search')+'</span>';
@@ -28,28 +28,6 @@ function portrait(side){
 const sparkle='<path d="M10 0Q10 10 20 10Q10 10 10 20Q10 10 0 10Q10 10 10 0Z"/>';
 function stars(){
  return '<span class="stars" aria-hidden="true">'+Array.from({length:5},()=>'<svg viewBox="0 0 20 20">'+sparkle+'</svg>').join('')+'</span>';
-}
-// A three-panel example in pen and ink.
-function stripArt(item){
- const artwork={
-  lawn:'<path d="M17 61h126M24 53l4 8 4-9m13 3 3 6 3-7m56-2 3 8 5-8m15 1 3 8 5-9"/>'+
-    '<path d="M38 35h84v5H38zm0 13h84v5H38z" fill="var(--paper)"/>'+
-    [40,57,74,91,108].map(x=>'<path transform="translate('+x+' 0)" d="M0 60V27l5-6 5 6v33z" fill="var(--paper)"/>').join('')+
-    '<path fill="var(--mint)" d="M60 60l-3-7q5 0 8 6l3-11 3 10q2-5 7-6l-3 8m18 0-2-6 6 5 5-9-1 10"/><path d="M29 26v-8m-4 4h8m97 17v-9m-4 4h8"/>',
-  sign:'<g transform="rotate(7 80 58)"><path fill="var(--paper)" d="M78 61V32h4v29"/><circle cx="80" cy="24" r="19" fill="var(--paper)"/><circle cx="80" cy="24" r="16" stroke="var(--blue)" stroke-width="2.6"/><path d="M76 33V16h5a5 5 0 0 1 0 10h-5" stroke-width="3.4"/><path d="M68 12l24 24" stroke="var(--blue)" stroke-width="2.7"/></g><path d="M46 61h68m-72 0h-6m81 0h6M57 53l5 7 2-9m32 2 2 8 6-6"/>',
-  car:'<path d="M7 48h21M16 41h18M19 54h5M9 55h4"/>'+
-    '<g transform="rotate(-5 88 44)"><path d="M36 54v-9l4-8 14-2 16-18q2-2 7-2h21q5 0 8 4l14 16 19 5q6 2 6 8v6z" fill="var(--gold)" stroke-width="2.5"/>'+
-    '<path d="M63 34l12-14h10v14zm28-14h8l13 14H91Z" fill="var(--paper)"/>'+
-    '<path d="M36 47h5m94-4 9 4M93 39h6M45 36l-1 6h-6M32 53h9m99-1h8"/>'+
-    [58,124].map(x=>'<circle cx="'+x+'" cy="54" r="10" fill="var(--ink)"/><circle cx="'+x+'" cy="54" r="4.5" fill="var(--paper)"/>').join('')+'</g>'
- };
- return '<svg aria-hidden="true" class="strip-art" viewBox="0 0 160 73" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">'+artwork[item]+'</svg>';
-}
-function exampleStrip(){
- return '<section aria-label="An example loophole" class="comic">'+
-   '<div><p>“Keep cars off<br>my lawn.”</p>'+stripArt('lawn')+'</div>'+
-   '<div><p>“No <span class="under">parking</span><br>on the lawn.”</p>'+stripArt('sign')+'</div>'+
-   '<div><p><em>“I’m on my<br>seventh lap.”</em></p>'+stripArt('car')+'</div></section>';
 }
 function board(step,wide=false,unfold=false,portraitView=false){
  const title=step+' of five steps completed';
@@ -90,8 +68,7 @@ function briefArt(t){
  if(!art)return '';
  const ink=art.replace(/(fill|stroke)="(gold|mint|paper|blue|pink|ink|sky)"/g,'$1="var(--$2)"');
  return '<svg class="brief-art" viewBox="0 0 100 88" aria-hidden="true" stroke="var(--ink)" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+
-  '<g stroke="none" fill="var(--blue)" transform="translate(4 9) scale(.56)">'+sparkle+'</g>'+
-  '<g stroke="none" fill="var(--gold)" transform="translate(86 67) scale(.48)">'+sparkle+'</g>'+ink+'</svg>';
+  ink+'</svg>';
 }
 
 

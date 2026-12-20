@@ -33,8 +33,7 @@ function showEntry(title,body){
  document.body.className='entry';
  bar.innerHTML='';
  main.innerHTML='<section class="entry-page">'+
-  '<div class="entry-logo"><h1>'+stars()+logotype()+'</h1>'+
-  '<div class="entry-scene" aria-hidden="true">'+stripArt('lawn')+stripArt('sign')+stripArt('car')+'</div></div>'+
+  '<div class="entry-logo"><h1>'+logotype()+'</h1></div>'+
   '<div class="login-sheet"><h2>'+esc(title)+'</h2>'+body+'<div role="alert" class="error"></div></div></section>';
 }
 function authPage(kind='login'){
@@ -383,9 +382,9 @@ function home(){
  if(!authReady||!accountData?.nickname){authPage();return}
  document.body.className='home';head();
  main.innerHTML='<section class="title-screen"><div class="welcome">'+
- '<h1>'+stars()+logotype()+'</h1>'+
- '<p class="tagline">You write the rules.<br><em>Your friends are the reason for the small print.</em></p>'+
- '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>'+exampleStrip();
+ '<h1>'+logotype()+'</h1>'+ 
+ '<p class="tagline">Write the rules. Find the loopholes.</p>'+ 
+ '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>';
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -400,15 +399,28 @@ function roomForm(){
  $('#code').focus();
 }
 function help(){
- dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a clause to protect the Company. Close each loophole the Client finds.</p></div></div>'+
- '<div>'+portrait('B')+'<div><h3>Client</h3><p>Follow the wording but defeat its aim. Find five different loopholes to win. If time runs out, the Company wins.</p></div></div></div>'+
- '<div class="example"><p>“Keep our robes in the hotel.”</p><p>“Guests may not take bathrobes home.”</p><p><em>“I posted mine to my tailor.”</em></p></div>'+
- '<p>The Company can accept a move or explain an objection. The Client can try again or ask the AI to decide. The clock pauses for review.</p><p class="meta">In single player, AI checks every move. Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
+ dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a rule for the Client. After each successful move, close that loophole.</p></div></div>'+
+ '<div>'+portrait('B')+'<div><h3>Client</h3><p>Follow the clause and the local rule. Show how the Company still loses out.</p></div></div></div>'+
+ '<div class="example"><p><strong>Hotel</strong> “Guests may not take bathrobes home.”</p><p><strong>Guest</strong> “I took mine to my office. The rule only mentions home.”</p><p><strong>Hotel</strong> “Bathrobes must stay in the hotel.”</p></div>'+
+ '<p>The Company accepts or objects. The Client can revise or appeal to the judge. In solo games the judge checks every move.</p>'+
+ '<p><strong>The Client wins by finding five different loopholes. The Company wins if the clock runs out.</strong></p>'+
+ '<p class="meta">Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
-
+function party(t,side){return side==='A'?t?.company:t?.client}
+function positions(t,compact=false){
+ if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
+ return '<div class="positions">'+['A','B'].map(side=>{
+  const name=esc(party(t,side)),tag=compact?'<span class="sr-only">'+teams[side]+' · </span>':teams[side]+' · ';
+  return '<div class="position side-'+side+'"><strong>'+tag+name+'</strong> <p>'+esc(side==='A'?t.brief:t.aim)+'</p></div>';
+ }).join('')+'</div>';
+}
+function roleInfo(side){
+ const name=party(state.topic,side);
+ return (name?'<span class="actor-name">'+esc(name)+'</span>':'')+(side==='A'?'Write the clause':'Find loopholes');
+}
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
- return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+(t==='A'?'Write the clause':'Find loopholes')+'</p></div>'+
+ return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
  (!single&&!mine?btn('Switch','switch','quiet small','','data-team="'+t+'" aria-label="Switch to '+teams[t]+'"'):'')+'</div>'+
  (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(validPhoto(p.photo)?'<img class="team-photo" alt="" src="'+p.photo+'">':'')+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
 }
@@ -491,12 +503,12 @@ function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
  const shuffle=host?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
  const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
-  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2 aria-live="polite">'+esc(t.title)+'</h2></div><p>'+esc(t.brief)+'</p>'+briefRule(t)+'</article>';
+  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2 aria-live="polite">'+esc(t.title)+'</h2></div>'+positions(t)+briefRule(t)+'</article>';
  return '<section class="panel setup brief-stage"><div class="setup-content">'+shuffle+body+'</div></section>'+
   setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
 function soloTeams(){
- return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+(t==='B'?'Find loopholes':'Write the clause')+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
+ return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+roleInfo(t)+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
 }
 function rolesStage(){
  const host=isHost(),bot=!!state.solo,shared=single&&!bot;
@@ -505,7 +517,7 @@ function rolesStage(){
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
- '<details class="recap"><summary>'+esc(state.topic.title)+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
+ '<details class="recap"><summary>'+esc(state.topic.title)+'</summary>'+positions(state.topic)+rule(state.topic)+'</details>'+
  teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
@@ -529,11 +541,11 @@ function quote(label,text,style=''){
 let openedTurn=-1,hintTurn=-1;
 function matchBrief(t){
  const ruleTitle=t.url?'<a href="'+esc(t.url)+'" title="'+esc(t.citation)+'" target="_blank" rel="noopener noreferrer" aria-label="Local rule source: '+esc(t.citation)+'">Local rule ↗</a>':'<b>Local rule</b>';
- return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3><p>'+esc(t.brief)+'</p>'+
+ return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+esc(regions[t.zone]||'')+'</span></div>'+positions(t,true)+
   (t.rule?'<p class="match-rule">'+ruleTitle+' '+esc(t.rule)+'</p>':'')+'</aside>';
 }
 function writer(id,label,limit,placeholder,value='',rows=3){
- const open=state.turn===hintTurn,starter=id==='reason'?'Point to a specific phrase. Try “The clause says …, but your move …”':writingHint(state,sideFor(state));
+ const open=state.turn===hintTurn,starter=id==='reason'?'Try “That breaks the words … because …”':writingHint(state,sideFor(state));
  return '<div class="writer"><div class="between"><div class="writing-label" data-space="'+esc(starter)+'"><label for="'+id+'">'+label+'</label>'+
  '<p class="starter" id="starter" '+(open?'':'hidden')+'>'+esc(starter)+'</p></div>'+
  '<button type="button" data-act="hint" class="hint-toggle" aria-controls="starter" aria-expanded="'+open+'">'+icon('bulb')+'Hint</button></div>'+
@@ -549,9 +561,9 @@ function handover(){
  const r=state,shared=single&&!r.solo;
  const letter=r.phase==='sealed';
  const what=letter?'clause':r.phase==='review'?'loophole':'objection';
- const title=shared?'Pass to the '+teams[sideFor(r)]+'.':letter?'The clause is sealed.':'Ready?';
+ const title=shared?'Pass to the '+teams[sideFor(r)]+'.':active()?'The clause is ready.':'Clause sent.';
  return '<section class="handover">'+icon('letter')+'<h2>'+title+'</h2>'+
- (letter&&active()?'<p>The clock starts when you open it.</p>':'')+
+ (letter&&active()?'<p>Open the clause to start the clock.</p>':'')+
  (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Client…</p>')+'</section>';
 }
 function faceDown(r){
@@ -562,55 +574,54 @@ function roundView(){
  if(faceDown(r))return handover();
  const waiting=text=>'<div class="wait" role="status"><i></i>'+text+'</div>';
  const caption=(title)=>'<div class="between turn"><h2>'+title+'</h2>'+clock()+'</div>';
+ const pending=text=>'<div class="between turn">'+waiting(text)+clock()+'</div>';
  const details='<details class="recap"><summary>View clause</summary><p>'+esc(r.contract)+'</p></details>';
  let out='';
  if(p==='draft'){
-   out=caption(step?'Close the loophole.':my?'Write a clause.':'Drafting the clause.');
+   out=my?caption(step?'Close the loophole.':'Write a rule for the Client.'):'';
    if(step)out+=quote('Last loophole',r.rounds.at(-1).move,'accent');
-   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Company’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
-   else out+=(step?details:'')+waiting('Waiting for the Company…');
+   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The Client must…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   else out+=(step?details:'')+waiting('The Company is writing the clause…');
    return out;
  }
  if(p==='hunt'){
-   out=caption(my?'Find a loophole.':'Will it hold?')+quote('Clause',r.contract,'clause');
+   out=(my?caption('Find a loophole.'):pending('<span id="thinking">The Client is looking for a loophole…</span>'))+quote('Clause',r.contract,'clause');
    const prior=r.attempts.at(-1);
-   const retryMove=prior?.judgment&&!prior.valid&&prior.step===step+1?prior.move:'';
-   if(my)out+=writer('move','Your loophole',400,'Find a gap in the wording…',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
-   else out+=waiting('<span id="thinking">Looking for a loophole…</span>');
+   const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
+   if(my)out+=writer('move','Your argument',400,'I can … because the clause only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
    return out;
  }
  if(p==='robotError')return caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='review'){
-   out=caption('Does it count?')+quote('Clause',r.contract,'clause')+quote('Loophole',r.move,'accent');
-   if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('That counts','accept','positive','check')+'</div>';
-   else out+=waiting('Considering the move…');
+   out=(my?caption('Does this loophole count?'):pending('The Company is reviewing your argument…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent');
+   if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
    return out;
  }
  if(p==='reject'&&r.solo)return caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  if(p==='reject'){
-   out=caption('The Company objects.')+details+quote('Loophole',r.move,'accent')+quote('Objection',r.objection,'objection');
-   if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept & retry','retry','quiet')+btn('Ask for a ruling','appeal','','gavel')+'</div>';
-   else out+=waiting('The Client can retry or appeal…');
+   out=(my?caption('The Company objects.'):pending('The Client can revise or appeal…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent')+quote('Objection',r.objection,'objection');
+   if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Revise argument','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
-   out=caption('Checking the move.')+details+quote('Loophole',r.move,'accent')+
-    waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
+   out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+details+quote('Client’s argument',r.move,'accent')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+details+quote('Loophole',r.move,'accent')+
+   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+details+quote('Client’s argument',r.move,'accent')+
     '<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>'+
-    ((my||r.solo)?btn(r.verdict.valid?'Move one space':my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the Client…'));
+    ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the Client…'));
  }
  return out;
 }
 function gameScreen(){
  const r=state,pos=r.rounds.length,ended=r.phase==='over',msg=r.chat.at(-1),unread=msg&&msg.at>lastSeenChat&&msg.id!==selfId;
- const judged=r.phase==='appeal'||r.phase==='ruling'||r.phase==='robotError'||r.solo&&r.phase==='reject';
- const side=ended?r.win:sideFor(r);
- const turn=ended?'Final score':judged?'AI judge':teams[side]+'’s turn';
- const who=ended?pos+' / 5':judged||single&&!r.solo?'Round '+(pos+1)+' of 5':(active()?'You':r.solo?'Computer':'Other team')+' · Round '+(pos+1);
- const top='<div class="match-head '+(ended||judged?'neutral':'team-'+side)+'"><div class="identity" role="status">'+(ended?icon('flag'):judged?icon('gavel'):portrait(side))+
- '<span><strong>'+turn+'</strong><small>'+who+(r.topic?.zone?' · '+esc(regions[r.topic.zone]):'')+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
+ const judging=['appeal','robotError'].includes(r.phase)||r.solo&&r.phase==='reject';
+ const ruling=r.phase==='ruling',shared=single&&!r.solo,side=ended?r.win:sideFor(r);
+ const yourTurn=!shared&&active()&&!ended&&!judging&&!ruling;
+ const turn=ended?'Final score':ruling?'Judge’s decision':judging?'AI judge':yourTurn?'Your turn':teams[side]+'’s turn';
+ const name=party(r.topic,side);
+ const who=ended?pos+' / 5':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
+ const top='<div class="match-head '+(ended||judging||ruling?'neutral':'team-'+side)+'"><div class="identity" role="status" aria-live="polite">'+(ended?icon('flag'):judging||ruling?icon('gavel'):portrait(side))+
+ '<span><strong>'+turn+'</strong><small>'+esc(who)+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
  const track=top+(ended?'':matchBrief(r.topic));
- const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
+ const result='<div class="ending">'+stars()+'<h2>'+((r.solo||(!single&&player()?.team))===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
  return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
 }
@@ -640,7 +651,7 @@ function rememberBrief(){
  save(playedKey(),JSON.stringify([...ids]),'localStorage');
 }
 function historyLog(){
- dialog('Match history',state.attempts.length?state.attempts.slice().reverse().map((a,i)=>'<div class="record"><h3>Step '+a.step+' · '+(a.valid?'Accepted':'Rejected')+'</h3>'+quote('Contract',state.rounds[a.step-1]?.contract||state.contract)+quote('Attempt',a.move,'accent')+(a.objection?quote('Objection',a.objection):'')+(a.judgment?quote('AI ruling',a.judgment):'')+'</div>').join(''):'<p>Your reviewed moves and contract revisions will appear here.</p>','history','wide');
+ dialog('Match history',state.attempts.length?state.attempts.slice().reverse().map((a,i)=>'<div class="record"><h3>Round '+a.step+' · '+(a.valid?'Accepted':'Rejected')+'</h3>'+quote('Clause',state.rounds[a.step-1]?.contract||state.contract)+quote('Client’s argument',a.move,'accent')+(a.objection?quote('Objection',a.objection):'')+(a.judgment?quote('AI ruling',a.judgment):'')+'</div>').join(''):'<p>No arguments reviewed yet.</p>','history','wide');
 }
 function chatMessages(){
  if(!$('#messages'))return;
@@ -806,7 +817,7 @@ async function appeal(solo=false){
  controller=new AbortController();
  const r=state,turn=r.turn;
  try{
-   const answer=await judgeAppeal({goal:r.topic.brief,contract:fullTerms(r),move:r.move,rejection:r.objection,previous:r.rounds.map(x=>x.move)},msg=>{
+   const answer=await judgeAppeal({goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),move:r.move,rejection:r.objection,previous:r.rounds.map(x=>x.move)},msg=>{
      progressText=msg;if($('#progress'))$('#progress').textContent=msg;
    },controller.signal);
    if(state?.turn===turn&&state.phase==='appeal')await act('verdict',answer);
@@ -857,7 +868,7 @@ function handle(action,b){
     if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
     act('start',{id:state.topic.id,replay:state.replay});break;
   case 'object':
-    dialog('Your objection',matchBrief(state.topic)+writer('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
+    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote('Client’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'The clause says … but you …','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
     $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
