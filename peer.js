@@ -143,7 +143,7 @@ const {remoteCall, closePeer, peerStatus} = (() => {
       peer.on('open',() => {
         if (s.peer !== peer) return;
         clearTimeout(s.reconnect);
-        announce(s,'online','Online · Keep this tab open.');
+        announce(s,'online','Waiting for players to join');
       });
       peer.on('connection',c => {
         c.on('error',() => c.close());

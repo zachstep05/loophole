@@ -5,6 +5,8 @@ function makeCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.
 function check(condition,msg='That turn has already ended.'){if(!condition)throw new Error(msg)}
 function entry(s,max,min=1){check(typeof s==='string'&&s.trim().length>=min&&s.trim().length<=max,'Enter '+min+'–'+max+' characters.');return s.trim()}
 const normal=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// A/B are permanent score keys across all disputes.
+const challengerName=topic=>topic&&!topic.customer?'Challenger':'Customer';
 const sideFor=r=>['draft','review'].includes(r.phase)?'A':'B';
 const briefsById=new Map(briefs.map(b=>[b.id,b]));
 // Preserve old results, but only offer cases tied to a local rule and a citation.
@@ -19,7 +21,7 @@ function levelsFor(zone){
 function initialDifficulty(r){
   const seen=briefCounts(r),levels=levelsFor(r.zone);
   const fresh=levels.filter(n=>casesFor(r.zone,n).some(b=>!seen.has(b.id)));
-  return (fresh.length?fresh:levels).sort((a,b)=>Math.abs(a-3)-Math.abs(b-3))[0];
+  return fresh[0]??levels[0];
 }
 // Keep each person's history on the host. Prefer replays familiar to the fewest people.
 function briefCounts(r){
@@ -53,18 +55,21 @@ function drawBrief(r,zone=r.zone,subject='',shuffle=false,replay=false){
   if(!next.length){viewed.clear();next=choices}
   r.topic=next[Math.floor(Math.random()*next.length)];
   viewed.add(r.topic.id);r.previews=[...viewed];
-  r.zone=zone;r.picked=allowReplay;
+  r.zone=zone;r.picked=allowReplay;r.fromFeed=false;
   // A replacement brief needs host confirmation again, even if a new player caused it.
   if(r.setup==='roles')r.setup='brief';
 }
 function dispatch(q){
   const {action:a,token}=q,now=Date.now();
   if(a==='create'&&!q.restore){
-    const zone=q.zone||null;
+    const topic=q.caseId==null?null:localById.get(q.caseId);
+    check(topic!==undefined,'Choose an available brief.');
+    const zone=topic?.zone||q.zone||null;
     check(zone===null||locations.includes(zone),'Choose a location.');
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
     match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single&&q.solo?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
-    if(q.single)match.players.push({id:uid(),name:'Client',team:'B'});
+    if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
+    if(q.single)match.players.push({id:uid(),name:'Customer',team:'B'});
   }
   const r=match;
   check(r&&r.code===q.code,'This room is closed.');
@@ -83,12 +88,13 @@ function dispatch(q){
   if(r.zone==='EW')r.zone='UK';
   if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
   r.setup??=r.phase==='lobby'?(r.zone||r.picked?'brief':'map'):'roles';
+  r.fromFeed??=false;
   if(r.mapChoice===undefined)r.mapChoice=r.zone||null;
   if(!locations.includes(r.mapChoice))r.mapChoice=null;
   if(a==='create'&&q.restore){
     for(const p of r.players)delete p.photo;
     const savedCase=localById.get(r.topic?.id);
-    if(r.single)for(const p of r.players)p.name=p.team==='A'?'Company':'Client';
+    if(r.single)for(const p of r.players)p.name=p.team==='A'?'Company':challengerName(r.topic);
     if(r.phase!=='lobby'){
       if(savedCase){r.zone=savedCase.zone;r.difficulty=savedCase.level}
     }else if(r.setup==='difficulty'&&locations.includes(r.zone)&&levelsFor(r.zone).includes(r.difficulty)){
@@ -96,7 +102,7 @@ function dispatch(q){
     }else if(savedCase&&['roles','brief'].includes(r.setup)){
       r.topic=savedCase;r.mapChoice=r.zone=savedCase.zone;r.difficulty=savedCase.level;
     }else{
-      r.setup='map';r.zone=null;r.topic=null;r.difficulty=null;r.picked=false;
+      r.setup='map';r.zone=null;r.topic=null;r.difficulty=null;r.picked=false;r.fromFeed=false;
     }
   }
   if(!r.playedBy){
@@ -109,7 +115,8 @@ function dispatch(q){
     const ids=r.playedBy[me.id]=[...new Set([...saved,...supplied])];
     if(ids.length!==saved.length)r.version++;
     const newConflict=ids.includes(r.topic?.id)&&!saved.includes(r.topic?.id);
-    if(r.phase==='lobby'&&['brief','roles'].includes(r.setup)&&newConflict)drawBrief(r);
+    // A feed selection is deliberate. New history changes Start to Replay without replacing the host's case.
+    if(r.phase==='lobby'&&['brief','roles'].includes(r.setup)&&newConflict&&!r.fromFeed)drawBrief(r);
   }
   if(now-(r.seen[me.id]||now)>18000)r.version++;
   r.seen[me.id]=now;
@@ -180,6 +187,7 @@ function dispatch(q){
         }else if(a==='back'){
           const before={roles:'brief',brief:'difficulty',difficulty:'map'}[r.setup];
           check(before);
+          if(before==='difficulty')r.fromFeed=false;
           if(before==='map')r.mapChoice=r.zone;
           r.setup=before;r.version++;
         }else if(a==='random'){
@@ -190,7 +198,7 @@ function dispatch(q){
           check(r.setup==='brief','Return to the brief to change it.');
           const chosen=localById.get(q.id);
           check(chosen&&chosen.zone===r.zone&&chosen.level===r.difficulty,'Choose a brief from the selected location.');
-          r.topic=chosen;r.previews=[chosen.id];r.picked=true;r.version++;
+          r.topic=chosen;r.previews=[chosen.id];r.picked=true;r.fromFeed=false;r.version++;
         }else if(a==='start'){
           check(r.setup==='roles','Choose a location and confirm the brief first.');
           const selected=localById.get(r.topic?.id);
@@ -219,7 +227,7 @@ function dispatch(q){
         r.left=r.until-now;transition('robotError');
       }else if(a==='robotRetry'&&r.solo==='A'&&r.phase==='robotError'){
         transition('hunt');r.until=now+r.left;
-      }else if(a==='giveup'&&r.phase==='hunt')end('A','The Client conceded.');
+      }else if(a==='giveup'&&r.phase==='hunt')end('A','The '+challengerName(r.topic)+' conceded.');
       else if(a==='accept'&&r.phase==='review')advance();
       else if(a==='reject'&&r.phase==='review'){r.objection=entry(q.text,350,4);transition('reject')}
       else if(a==='retry'&&r.phase==='reject')retry();
@@ -234,6 +242,7 @@ function dispatch(q){
       }else throw Error('That action is no longer available.');
     }
   }
+  if(r.single)r.players[1].name=challengerName(r.topic);
   const {keys,seen,chat,playedBy,previews,...rest}=r;
   const unavailable=[...briefCounts(r).keys()].sort();
   const replay=r.phase==='lobby'&&unavailable.includes(r.topic?.id);

@@ -187,7 +187,7 @@ function openProfile() {
   if (!accountData) return toast('Sign in to see your profile.');
   const games = Object.values(accountData.games || {}).filter(g => g?.role === 'A' || g?.role === 'B')
     .sort((a,b) => b.at-a.at);
-  const roleName = t => teams[t];
+  const roleName = t => t==='A'?'Writing clauses':'Finding loopholes';
   const date = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const fmt = n => n.toLocaleString('en-GB');
   function track(t) {
@@ -204,12 +204,10 @@ function openProfile() {
     const d = new Date(g.at);
     const place = ['EW','UK'].includes(g.region) ? 'UK'
       : typeof regions !== 'undefined' && Object.hasOwn(regions,g.region) ? regions[g.region] : g.region;
-    const steps = Math.max(0,Math.min(5,Math.trunc(Number(g.steps)||0)));
     const stamp = Number.isFinite(+d) ? '<time datetime="'+d.toISOString()+'">'+date.format(d)+'</time>' : '';
     return '<li><div class="pf-summary"><strong>'+esc(g.title || 'Custom brief')+'</strong>'+
-      '<span>'+esc(place || 'Worldwide')+(stamp?' · '+stamp:'')+'</span>'+
-      '<span>'+roleName(g.role)+' · '+(g.mode === 'solo' ? 'Solo' : 'Online')+' · '+steps+'/5 steps</span></div>'+
-      (g.win === true ? '<b class="pf-win">Win</b>' : '<b class="pf-loss">Loss</b>')+'</li>';
+      '<span>'+esc(place || 'Worldwide')+(stamp?' · '+stamp:'')+'</span></div>'+
+      (g.win === true ? '<b class="pf-win">Won</b>' : '<b class="pf-loss">Lost</b>')+'</li>';
   }
   let original=accountData.nickname || '',waiting=false;
   const log = games.length
@@ -219,16 +217,41 @@ function openProfile() {
     '<div id="pf-profile"><form id="pf-form">'+
       '<div class="pf-info"><label for="pf-name">Nickname</label>'+
       '<input id="pf-name" autocomplete="nickname" maxlength="20" value="'+esc(original)+'" required></div>'+
-      '<div class="pf-edit"><button type="button" id="pf-out">'+icon('exit')+'Sign out</button>'+
-        '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button></div>'+
-      '<div id="pf-status" role="status" aria-live="polite"></div></form>'+
-      track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+'</div>',
-    'profile','wide');
+      '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button>'+
+      '<div id="pf-status" class="pf-status" role="status"></div></form>'+
+      track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+
+      '<div class="pf-footer"><div id="pf-out-status" class="pf-status" role="status"></div>'+
+        '<button type="button" id="pf-out">'+icon('exit')+'Sign out</button></div></div>',
+    'profile','wide pf-sheet');
 
-  const form = document.getElementById('pf-form');
-  const get = id => form.querySelector('#pf-'+id);
-  const name=get('name'),saveButton=get('save'),signOut=get('out'),notice=get('status');
-  function message(text='',error=false) {
+  const get = id => document.getElementById('pf-'+id);
+  const form=get('form'),name=get('name'),saveButton=get('save'),signOut=get('out'),saveStatus=get('status');
+  const sheet=document.getElementById('modal');
+  // The shared closeModal clears the dialog immediately. Keep its contents in
+  // place until the native top-layer exit transition finishes on small screens.
+  if (window.CSS?.supports('overlay:auto') && CSS.supports('transition-behavior:allow-discrete') && sheet?.getAnimations) {
+    const events=new AbortController();
+    const onClose=event=>{
+      if (!sheet.open || !form.isConnected) return;
+      if (event.type==='click' && !event.target.closest('[data-act="close"]')) {
+        if (event.target!==sheet) return;
+        const {left,right,top,bottom}=sheet.getBoundingClientRect();
+        if (event.clientX>=left && event.clientX<=right && event.clientY>=top && event.clientY<=bottom) return;
+      }
+      if (!getComputedStyle(sheet).getPropertyValue('--pf-slide')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      sheet.close();
+      Promise.allSettled(sheet.getAnimations().map(animation=>animation.finished)).then(()=>{
+        if (!sheet.open && form.isConnected) closeModal();
+      });
+    };
+    const opts={capture:true,signal:events.signal};
+    sheet.addEventListener('click',onClose,opts);
+    sheet.addEventListener('cancel',onClose,opts);
+    sheet.addEventListener('close',()=>events.abort(),{once:true});
+  }
+  function message(text='',error=false,notice=saveStatus) {
     notice.classList.toggle('pf-warning',error);
     notice.textContent = text;
   }
@@ -253,9 +276,10 @@ function openProfile() {
   };
   signOut.onclick = async () => {
     if (waiting) return;
-    waiting = true; refresh(); message('Signing out…');
+    const notice=get('out-status');
+    waiting = true; refresh(); message('Signing out…',false,notice);
     try { await logOut(); if (form.isConnected) closeModal(); }
-    catch (e) { message(e.message || 'Could not sign out.',true); }
+    catch (e) { message(e.message || 'Could not sign out.',true,notice); }
     finally { waiting = false; refresh(); }
   };
   refresh();
@@ -267,11 +291,11 @@ function writingHint(room,id) {
  const n=Math.min(room.rounds.length,4);
  if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
  if(id==='draft')return [
-  'The Client must [required action] by [deadline].',
+  'The '+challengerName(room.topic)+' must [required action] by [deadline].',
   'This also applies when [gap from the last round].',
   'In this clause, “[term]” means [precise meaning].',
-  'The Client must show [proof] before [event].',
-  'The Client must meet [condition] even if [exception].'
+  'The '+challengerName(room.topic)+' must show [proof] before [event].',
+  'The '+challengerName(room.topic)+' must meet [condition] even if [exception].'
  ][n];
  const old=room.attempts.at(-1);
  if(old&&!old.valid&&old.step===n+1)return 'This follows “[exact words]” because [why it fits].';
@@ -288,29 +312,145 @@ function blanks(field){
  const prompts=writingHint(state,field.id);
  return [...field.value.matchAll(/\[[^\]\n]+\]/g)].filter(m=>prompts.includes(m[0]));
 }
+function selectPrompt(field,slot){
+ if(slot)field.setSelectionRange(slot.index,slot.index+slot[0].length);
+}
 function useHint(button){
  const field=document.getElementById(button.getAttribute('aria-controls'));
- if(!field)return;
- const choices=blanks(field);
- if(!choices.length){
-   const append=field.value.trim()?'\n':'';
-   const text=field.value+append+writingHint(state,field.id);
+ if(!field||button.hidden||field.dataset.hintUsed)return;
+ if(!blanks(field).length){
+   const text=field.value+(field.value.trim()?'\n':'')+writingHint(state,field.id);
    if(text.length>field.maxLength)return toast('Make a little space for the hint first.');
    field.value=text;
-   rememberDraft(field);
  }
- const slots=blanks(field);
- const next=choices.length&&slots.find(m=>m.index>=field.selectionEnd)||slots[0];
+ field.dataset.hintUsed='true';
+ button.hidden=true;
+ rememberDraft(field);
  field.focus({preventScroll:true});
- if(next)field.setSelectionRange(next.index,next.index+next[0].length);
+ selectPrompt(field,blanks(field)[0]);
  validateAction();
+}
+
+
+// Signed-in case library. Opening a preview never marks a brief played.
+let shelf=null;
+const scenes={
+ 'C-N-FR-02':{paper:'#FFECC0',draw:()=>pastryScene()},
+ 'C-L07-15':{paper:'#D6E9FA',draw:()=>parkingScene()},
+ 'C-L05-16':{paper:'#D8F1E5',draw:()=>skiScene()}
+};
+const accents=['#f8d9d9','#d5e5ff','#cfece2','#fbe5b0','#e3defb','#f8d8e5'];
+const term=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'').trim();
+const placeLabel=t=>'<span class="feed-country">'+countryFlag(t.zone)+esc(regions[t.zone])+'</span>';
+const caseHook=t=>esc(hooks[t.id]||t.intro);
+function shuffled(a){
+ const items=a.slice();
+ for(let i=items.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));
+   [items[i],items[j]]=[items[j],items[i]];
+ }
+ return items;
+}
+function prepareShelf(){
+ const seen=new Set(playedIds());
+ if(!shelf||shelf.owner!==accountId){
+   const ordered=[],ids=new Set();
+   function include(t){if(t&&!ids.has(t.id)){ordered.push(t);ids.add(t.id)}}
+   // Lead with a mix of lighter disputes and a few meatier cases.
+   for(const id of ['N-HK-02','C-L05-16','N-SG-01','L09-15','C-L07-15','C-N-PH-02','N-FR-02','N-NZ-03','C-L17-12'])include(localById.get(id));
+   for(const t of shuffled(localCases.filter(t=>hooks[t.id])))include(t);
+   for(const t of shuffled(localCases))include(t);
+   shelf={owner:accountId,ordered,search:'',level:0,count:9,featured:0,scroll:0,
+    index:new Map(ordered.map(t=>[t.id,term([t.title,t.company,t.client,t.intro,t.aim,t.brief,t.subject,t.zone,regions[t.zone],hooks[t.id],challengerName(t)].join(' '))]))};
+ }
+ shelf.seen=seen;
+ const picks=Object.keys(scenes).map(id=>localById.get(id)).filter(t=>t&&!seen.has(t.id));
+ const fresh=shelf.ordered.filter(t=>!seen.has(t.id));
+ shelf.heroes=[...picks,...fresh.filter(t=>!scenes[t.id])].slice(0,3);
+ shelf.featured%=Math.max(1,shelf.heroes.length);
+}
+function caseMatches(){
+ const words=term(shelf.search).split(/\s+/).filter(Boolean);
+ const current=shelf.heroes[shelf.featured];
+ return shelf.ordered.filter(t=>(!shelf.level||t.level===shelf.level)&&
+   (words.length||shelf.level||t.id!==current?.id)&&
+   (!shelf.seen.has(t.id)||words.length)&&words.every(w=>shelf.index.get(t.id).includes(w)));
+}
+function spotlight(){
+ const t=shelf.heroes[shelf.featured];if(!t)return '';
+ const scene=scenes[t.id];
+ const arrows=shelf.heroes.length<2?'':'<div class="feature-arrows">'+
+    hexagon('previousCase','arrow','Previous featured case')+hexagon('nextCase','arrow','Next featured case')+'</div>';
+ return '<article class="spotlight" style="--scene:'+(scene?.paper||'#d6e9fa')+'">'+
+  '<div class="spot-copy"><div aria-live="polite"><h2>'+esc(t.title)+'</h2><p>'+caseHook(t)+'</p></div>'+
+  '<div class="spot-actions">'+btn('Play case','openCase','', 'arrow','data-id="'+t.id+'"')+placeLabel(t)+'</div></div>'+
+  '<div class="spot-picture">'+(scene?scene.draw():briefArt(t))+'</div>'+arrows+'</article>';
+}
+function feedCard(t,i){
+ const played=shelf.seen.has(t.id);
+ return '<article class="case-card" style="--tint:'+accents[i%accents.length]+'">'+
+  '<div class="card-picture">'+briefArt(t)+'</div>'+
+  '<div class="card-copy"><h3>'+esc(t.title)+'</h3><p>'+caseHook(t)+'</p>'+
+  '<div class="case-bottom">'+placeLabel(t)+'<button type="button" class="card-open" aria-label="'+(played?'Replay ':'Play ')+esc(t.title)+'" data-act="openCase" data-id="'+t.id+'">'+(played?'Replay':'Play')+icon('arrow')+'</button></div></div></article>';
+}
+function listings(){
+ const results=caseMatches();
+ if(!results.length)return '<div class="empty-feed"><p>'+(shelf.search||shelf.level?'No cases match.':'You’ve played every case.')+'</p>'+
+ (shelf.search||shelf.level?btn('Clear filters','clearFeed','quiet small'):btn('Open map','openMap','quiet small'))+'</div>';
+ return '<div class="case-grid">'+results.slice(0,shelf.count).map(feedCard).join('')+'</div>'+
+ (results.length>shelf.count?btn('More cases','moreCases','quiet more-cases','down'):'');
+}
+function refreshFeed(){
+ const list=$('#case-list');
+ if(list)list.innerHTML=listings();
+}
+function feedPage(){
+ prepareShelf();
+ const empty=!shelf.heroes.length;
+ return '<div class="feed">'+recoveryButton()+
+ '<div id="spotlight"'+(empty?' hidden':'')+'>'+spotlight()+'</div>'+
+ '<section class="library" aria-label="Cases"><div class="feed-tools"><h2>Browse cases</h2>'+
+ '<div class="feed-filters"><label class="case-search">'+icon('search')+'<input type="search" id="case-search" maxlength="80" aria-label="Search cases" placeholder="Search cases" value="'+esc(shelf.search)+'"></label>'+
+ '<div class="select"><select id="case-level" aria-label="Filter by difficulty">'+[0,1,2,3,4,5].map(n=>'<option value="'+n+'"'+(n===shelf.level?' selected':'')+'>'+(n?'Level '+n:'All levels')+'</option>').join('')+'</select>'+icon('down')+'</div></div></div>'+
+ '<div id="case-list">'+listings()+'</div></section></div>';
+}
+function feedAction(action,button){
+ if(state||!accountId||!shelf)return;
+ if(action==='previousCase'||action==='nextCase'){
+   const n=shelf.heroes.length;if(!n)return;
+   shelf.featured=(shelf.featured+(action==='nextCase'?1:n-1))%n;
+   $('#spotlight').innerHTML=spotlight();refreshFeed();
+   $('#spotlight [data-act="'+action+'"]')?.focus({preventScroll:true});
+ }else if(action==='moreCases'){
+   const count=shelf.count;shelf.count+=12;refreshFeed();
+   if(!document.documentElement.classList.contains('pointer-input'))main.querySelectorAll('.card-open')[count]?.focus({preventScroll:true});
+ }else if(action==='clearFeed'){
+   shelf.search='';shelf.level=0;shelf.count=9;
+   $('#case-search').value='';$('#case-level').value='0';refreshFeed();
+ }else{
+   const t=action==='openCase'?localById.get(button.dataset.id):null;
+   if(!t&&action==='openCase')return;
+   const summary=t?'<div class="case-preview">'+placeLabel(t)+'<span>Level '+t.level+'</span></div>'+briefIntro(t)+positions(t)+
+      '<p class="match-rule"><span>Local rule</span> '+esc(t.rule)+'</p>':'';
+   const route=t?'data-id="'+t.id+'"':'';
+   dialog(t?esc(t.title):'Play by map',summary+'<div class="play-options">'+
+     btn('Single player','chooseSolo','full','solo',route)+
+     btn('Multiplayer','chooseRoom','quiet full','people',route)+
+     btn('Pass and play','chooseShared','quiet full','',route)+'</div>','chooseMode','case-picker');
+ }
+}
+function setFeedFilter(el){
+ if(!shelf||state)return;
+ if(el.id==='case-search')shelf.search=el.value;
+ else shelf.level=+el.value;
+ shelf.count=9;refreshFeed();
 }
 
 
 'use strict';
 const $=s=>document.querySelector(s), main=$('#main'),bar=$('#bar'),modal=$('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const teams={A:'Company',B:'Client'};
+const teams={A:'Company',get B(){return challengerName(state?.topic)}};
 const safeGet=(k,db='sessionStorage')=>{try{return window[db].getItem('lp:'+k)}catch{return null}};
 function save(k,v,db='sessionStorage'){try{window[db].setItem('lp:'+k,v)}catch{}}
 let state=null,selfId='',token=uid(),code='',single=false,delta=0,busy=false,mode='',noticeTimer,polling=false,controller,progressText='',reconnecting=false;
@@ -319,7 +459,6 @@ const timeString=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).pa
 const player=()=>state?.players.find(x=>x.id===selfId);
 const isHost=()=>state?.host===selfId;
 const active=()=>state.solo?state.solo===sideFor(state):single||player()?.team===sideFor(state);
-const inviter=()=>new URL(location.pathname+'?room='+code,location.href).href;
 const defaultRoom=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
 const hexagon=(action,name,title)=>'<button type="button" class="square" data-act="'+action+'" title="'+title+'" aria-label="'+title+'">'+icon(name)+'</button>';
 const btn=(label,action,style='',symbol='',extra='')=>'<button type="button" class="btn '+style+'" data-act="'+action+'" '+extra+'>'+(symbol?icon(symbol):'')+label+'</button>';
@@ -343,18 +482,18 @@ function head(){
  if(mode==='auth'||!accountData?.nickname){bar.innerHTML='';return}
  if(!state||state.phase==='lobby')document.title='Loophole';
  const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
- const guide='<button class="how" data-act="help">'+icon('book')+'How to play</button>';
- const left=state?'<div class="brand">'+logotype()+'</div>':guide;
- const right=state?hexagon('help','book','How to play')+soundButton+hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game'):soundButton+profileButton();
+ const left=state?'<div class="brand">'+logotype()+'</div>':'<h1 class="brand">'+logotype()+'</h1>';
+ const invited=defaultRoom&&new URLSearchParams(location.search).get('room');
+ const right=state?soundButton+hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game'):
+    '<button class="map-link" data-act="openMap" aria-label="Play by map">'+icon('globe')+'<span>Map</span></button>'+
+    btn(invited?'Join '+defaultRoom:'Join room','join','small join-game')+soundButton+profileButton();
  bar.innerHTML=left+'<div class="toolrow">'+right+'</div>';
 }
 function home(){
  if(!authReady||!accountData?.nickname){authPage();return}
  document.body.className='home';head();
- main.innerHTML='<section class="title-screen"><div class="welcome">'+
- '<h1>'+logotype()+'</h1>'+ 
- '<p class="tagline">Write the rules. Find the loopholes.</p>'+ 
- recoveryButton()+'<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>';
+ main.innerHTML=feedPage();
+ if(shelf.scroll)window.scrollTo(0,shelf.scroll);
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -368,22 +507,17 @@ function roomForm(){
  dialog('Join room','<form id="enter"><label for="code">Room code</label><input id="code" required minlength="6" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="ABC123" value="'+esc(defaultRoom)+'"><button class="btn full" type="submit">Join room</button></form>','enter');
  $('#code').focus();
 }
-function help(){
- dialog('How to play','<div class="guide"><div class="by-A"><div><h3>Company</h3><p>Write a clause for the Client. Close each loophole they find.</p></div></div>'+
- '<div class="by-B"><div><h3>Client</h3><p>Follow the clause and the local rule. Show how the Company still loses out.</p></div></div></div>'+
- '<div class="example"><p><strong>Hotel</strong> “Guests may not take bathrobes home.”</p><p><strong>Guest</strong> “I took mine to work. The rule only mentions home.”</p><p><strong>Hotel</strong> “Bathrobes must stay in the hotel.”</p></div>'+
- '<p>If the Company objects, revise your argument or ask the judge. In solo games, the judge checks every move.</p>'+
- '<p><strong>Five different loopholes win the game for the Client. If time runs out, the Company wins.</strong></p>'+
- '<p class="meta">Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
-}
 function party(t,side){return side==='A'?t?.company:t?.client}
 const seat=side=>side==='A'?'Player 1':'Player 2';
-function positions(t,compact=false,shared=false){
+function positions(t,shared=false){
  if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
  return '<div class="positions">'+['A','B'].map(side=>{
-  const name=esc(party(t,side)),tag=shared?seat(side)+' · '+teams[side]:compact?'<span class="sr-only">'+teams[side]+' · </span>':teams[side]+' · ';
+  const name=esc(party(t,side)),tag=shared?seat(side)+' · '+teams[side]:teams[side]+' · ';
   return '<div class="position side-'+side+'"><strong>'+tag+(shared?'':name)+'</strong> '+(shared?'<span class="actor-name">'+name+'</span>':'')+'<p>'+esc(side==='A'?t.brief:t.aim)+'</p></div>';
  }).join('')+'</div>';
+}
+function roleAction(side){
+ return ' <span class="role-action">'+(side==='A'?'Write the clause':'Find a loophole')+'</span>';
 }
 function roleInfo(side){
  const t=state.topic,name=party(t,side);
@@ -392,7 +526,7 @@ function roleInfo(side){
 }
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
- return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd"><div><h3>'+teams[t]+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
+ return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd"><div><h3>'+teams[t]+roleAction(t)+'</h3><p class="meta">'+roleInfo(t)+'</p></div>'+
  (!single&&!mine?btn('Switch','switch','quiet small','','data-team="'+t+'" aria-label="Switch to '+teams[t]+'"'):'')+'</div>'+
  (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
 }
@@ -412,16 +546,27 @@ function briefIntro(t){
 function backButton(label){
  return isHost()?'<button class="back" data-act="back" aria-label="Back to '+label+'">'+icon('arrow')+'<span><span class="back-prefix">Back to </span>'+label+'</span></button>':'';
 }
+function roomStatus(connection=peerStatus()){
+ if(connection.state==='connecting')return 'Connecting…';
+ if(connection.state==='offline'||connection.state==='local'&&isHost())return connection.message;
+ const here=state.players.filter(p=>!p.away).length;
+ if(!isHost()&&state.players.some(p=>p.id===state.host&&p.away))return 'Waiting for the host to reconnect…';
+ return here>1?here+' players in the room':'Waiting for players to join';
+}
+function updateRoomStatus(connection){
+ const status=$('#status');
+ if(status&&state?.phase==='lobby'&&!single)status.textContent=roomStatus(connection);
+}
 function roomTools(){
  if(single)return '';
- return '<div class="room-tools"><button class="roomcode" data-act="copyCode" aria-label="Copy room code '+code+'">'+code+icon('copy')+'</button>'+
- '<button class="textbtn" data-act="invite">'+icon('link')+'Copy invite link</button><span class="net meta" id="status">'+esc(peerStatus().message)+'</span></div>';
+ return '<div class="room-tools"><span class="room-key">Game code <strong class="roomcode">'+esc(code)+'</strong></span>'+
+ '<span class="net" id="status" role="status">'+esc(roomStatus())+'</span></div>';
 }
 function placeMap(){
  const host=isHost(),choice=state.mapChoice??null;
- const controls=host?'<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button>':'';
+ const controls=host?'<div class="map-next"><small>Your choice sets which local rules apply.</small><button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
  return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
-  '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
+  '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?countryFlag(choice)+esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
   '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
 }
 function setupFooter(action,extra=''){
@@ -434,7 +579,8 @@ function difficultyStage(){
  const steps=difficulties.map(n=>'<button type="button" data-act="setDifficulty" data-level="'+n+'" aria-pressed="'+(n===level)+'" '+(host?'':'disabled')+'>'+n+'</button>').join('');
  return '<section class="panel setup difficulty-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
  '<div class="level-control" style="--fraction:'+((level-1)*25)+'%">'+
- '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host?'':'disabled')+'>'+
+ '<div class="level-slider"><span class="level-line" aria-hidden="true"></span>'+
+ '<input type="range" id="difficulty" aria-label="Difficulty" aria-valuetext="'+level+' of 5" min="1" max="5" step="0.01" value="'+level+'" '+(host?'':'disabled')+'></div>'+
  '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div></div></section>'+
  setupFooter(host?btn('Next step'+icon('arrow'),'nextDifficulty'):'');
 }
@@ -442,17 +588,25 @@ function nearestDifficulty(value){
  const levels=levelsFor(state.zone);
  return levels.sort((a,b)=>Math.abs(a-value)-Math.abs(b-value)||Math.abs(b-state.difficulty)-Math.abs(a-state.difficulty))[0];
 }
+// Let the thumb follow the pointer. Only whole levels go into the room.
 function previewDifficulty(input){
- const level=nearestDifficulty(+input.value);
+ const value=Number(input.value),level=nearestDifficulty(value);
  const section=input.closest('.level-control');
- section.style.setProperty('--fraction',((level-1)*25)+'%');
+ section.style.setProperty('--fraction',((value-1)*25)+'%');
+ input.setAttribute('aria-valuetext',level+' of 5');
  section.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.level===level)));
+}
+function snapDifficulty(input,level){
+ input.value=String(level);
+ if(!input.closest)return;
+ input.closest('.level-control').classList.remove('sliding');
+ previewDifficulty(input);
 }
 function setDifficulty(value){
  if(!isHost()||state.setup!=='difficulty')return;
  const level=nearestDifficulty(value);
  const slider=$('#difficulty');
- if(slider)slider.value=String(level);
+ if(slider)snapDifficulty(slider,level);
  if(level!==state.difficulty)act('difficulty',{level});
 }
 function briefRule(t){
@@ -475,7 +629,7 @@ function briefStage(){
   setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
 function soloTeams(){
- return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'"><span><b>'+teams[t]+'</b><small>'+roleInfo(t)+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
+ return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'"><span><b>'+teams[t]+roleAction(t)+'</b><small>'+roleInfo(t)+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
 }
 function rolesStage(){
  const host=isHost(),bot=!!state.solo,shared=single&&!bot;
@@ -484,7 +638,8 @@ function rolesStage(){
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
- (shared?'<div class="shared-brief"><h3>'+esc(state.topic.title)+'</h3>'+briefIntro(state.topic)+positions(state.topic,false,true)+'<p class="match-rule"><span>Local rule</span> '+esc(state.topic.rule)+'</p></div>':'')+
+ (shared?'<div class="shared-brief"><h3>'+esc(state.topic.title)+'</h3>'+briefIntro(state.topic)+positions(state.topic,true)+'<p class="match-rule"><span>Local rule</span> '+esc(state.topic.rule)+'</p></div>':'')+
+ (state.fromFeed&&!shared?'<p class="picked-case">'+esc(state.topic.title)+'</p>':'')+
  teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
@@ -507,13 +662,16 @@ function quote(label,text,style=''){
 }
 let openedTurn=-1;
 function matchBrief(t){
- return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+countryFlag(t.zone)+esc(regions[t.zone]||'')+'</span></div>'+positions(t,true)+
+ return '<aside class="match-brief" aria-label="Brief"><div class="match-title"><h3>'+esc(t.title)+'</h3><span>'+countryFlag(t.zone)+esc(t.zone||'')+'</span></div>'+briefIntro(t)+positions(t)+
   (t.rule?'<p class="match-rule"><span>Local rule</span> '+esc(t.rule)+'</p>':'')+'</aside>';
 }
 function writer(id,label,limit,placeholder,value='',rows=3){
+ const saved=readDraft(),draft=saved?.field===id?saved:null;
+ if(draft)value=draft.text;
+ const used=draft?.hintUsed||blanks({id,value}).length>0;
  return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
- '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'">'+icon('bulb')+'<span>Hint</span></button></div>'+
- '<textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
+ '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'"'+(used?' hidden':'')+'>'+icon('bulb')+'<span>Hint</span></button></div>'+
+ '<textarea id="'+id+'"'+(used?' data-hint-used="true"':'')+' maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 }
 function handover(){
  const r=state,shared=single&&!r.solo;
@@ -522,7 +680,7 @@ function handover(){
  const title=shared?'Pass to '+seat(sideFor(r))+'.':active()?'The clause is ready.':'Clause sent.';
  return '<section class="handover">'+icon('letter')+'<h2>'+title+'</h2>'+
  (letter&&active()?'<p>Open the clause to start the clock.</p>':'')+
- (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Client…</p>')+'</section>';
+ (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
 }
 function faceDown(r){
  return r.phase==='sealed'||(single&&!r.solo&&['review','reject'].includes(r.phase)&&openedTurn!==r.turn);
@@ -535,8 +693,9 @@ function exchange(r){
  const bubble=(side,what,text)=>{
    if(!text)return;
    const own=side===mine;
-   const label=(own?'You · ':single&&!r.solo?seat(side)+' · ':'')+teams[side]+(what?' · '+what:'');
-   messages.push('<div class="bubble by-'+side+(own||!mine&&side==='B'?' outgoing':'')+'"><strong>'+esc(label)+'</strong><p>'+esc(text)+'</p></div>');
+   const align=own||(!mine&&side==='B')?' outgoing':'';
+   messages.push('<div class="turn-message by-'+side+align+'"><span class="sender">'+teams[side]+'</span><div class="bubble">'+
+    (what?'<strong>'+esc(what)+'</strong>':'')+'<p>'+esc(text)+'</p></div></div>');
  };
  const decision=(ok,reason)=>{
    const words=reason?'Judge · '+(ok?'Accepted':'Rejected'):'Accepted';
@@ -574,10 +733,10 @@ function roundView(){
  let out='';
  if(p==='draft'){
    if(!my)return waiting('The Company is writing the clause…');
-   out=caption(step?'Close the loophole.':'Write a rule for the Client.');
-   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The Client must…',r.contract,step?3:4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   out=caption(step?'Close the loophole.':'What must the '+teams.B+' do?');
+   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Block the last move without losing your original rule…':'The '+teams.B+' must…',r.contract,step?3:4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
  }else if(p==='hunt'){
-   if(!my)return pending('<span id="thinking">The Client is looking for a loophole…</span>');
+   if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
    out=caption(retryMove?'Revise your argument.':'Find a loophole.')+writer('move','Your argument',400,'I can … because the clause only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
@@ -585,17 +744,17 @@ function roundView(){
    out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  }else if(p==='review'){
    if(!my)return pending('The Company is reviewing your argument…');
-   out=caption('Does it count?')+'<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
+   out=caption('Does the clause allow it?')+'<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
  }else if(p==='reject'&&r.solo){
    out=caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  }else if(p==='reject'){
-   if(!my)return pending('The Client can revise or appeal…');
+   if(!my)return pending('The '+teams.B+' can try again or appeal…');
    out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Revise argument','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
    out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
    out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+
-    ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the Client…'));
+    ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the '+teams.B+'…'));
  }
  return out;
 }
@@ -611,7 +770,7 @@ function gameScreen(){
  const top='<div class="match-head '+(ended||judging||ruling?'neutral':'team-'+side)+'"><div class="identity" role="status" aria-live="polite">'+(ended?icon('flag'):judging||ruling?icon('gavel'):'')+
  '<span><strong>'+turn+'</strong><small>'+esc(who)+'</small></span></div><div class="strip">'+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
  const track=top+(ended?'':matchBrief(r.topic))+exchange(r);
- const result='<div class="ending by-'+r.win+'">'+stars()+'<h2>'+((r.solo||(!single&&player()?.team))===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
+ const result='<div class="ending by-'+r.win+'">'+stars()+'<h2>'+((r.solo||(!single&&player()?.team))===r.win?'You win!':r.win==='A'?'The Company wins.':'The '+teams.B+' wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
  return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result:'<div class="play">'+roundView()+'</div>')+'</section>';
 }
@@ -622,8 +781,8 @@ function validateAction(){
    const val=field.value.trim();
    const repeated=id==='draft'?state.rounds.some(a=>normal(a.contract)===normal(val)):id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
    const incomplete=blanks(field).length>0;
-   const hint=$('[data-act="hint"][aria-controls="'+id+'"] span');
-   if(hint)hint.textContent=incomplete?'Next blank':'Hint';
+   const hint=$('[data-act="hint"][aria-controls="'+id+'"]');
+   if(hint)hint.hidden=incomplete||field.dataset.hintUsed==='true';
    button.disabled=val.length<min||!!repeated||incomplete;
    button.title=incomplete?'Replace the words in brackets.':repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':'';
  }
@@ -775,7 +934,7 @@ function remember(){
 }
 function rememberDraft(field){
  if(!state?.gameId||!accountId||!['draft','move','reason'].includes(field?.id))return;
- const raw=JSON.stringify({owner:accountId,game:state.gameId,turn:state.turn,field:field.id,text:field.value.slice(0,1200),at:Date.now()});
+ const raw=JSON.stringify({owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()});
  save('draft',raw);
  save('writing:'+accountId,raw,'localStorage');
 }
@@ -799,7 +958,7 @@ function restoreDraft(){
     render(state);handle('object',{});
  }
  const t=document.getElementById(d.field);
- if(t){t.value=d.text;validateAction()}
+ if(t){t.value=d.text;if(d.hintUsed)t.dataset.hintUsed='true';validateAction()}
 }
 function checkpointNow(){
  if(!state||!accountId||state.phase==='over')return;
@@ -811,6 +970,15 @@ function checkpointNow(){
 function drawUpdate(prev){
  const room=state;
  const steps=['map','difficulty','brief','roles'];
+ // Keep the live range in place when presence changes or the host picks a level.
+ if(prev?.phase==='lobby'&&room.phase==='lobby'&&prev.setup==='difficulty'&&room.setup==='difficulty'){
+   const slider=main.querySelector('#difficulty');
+   if(slider){
+     updateRoomStatus();
+     if(!isHost()||prev.difficulty!==room.difficulty)snapDifficulty(slider,room.difficulty);
+     return;
+   }
+ }
  const moved=prev?.phase==='lobby'&&room.phase==='lobby'&&
   (prev.setup!==room.setup||room.setup==='brief'&&(prev.topic?.id!==room.topic?.id||prev.picked!==room.picked));
  if(!moved||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return render(prev);
@@ -840,7 +1008,7 @@ function update(res){
  if(lastSync!==sync||!prev||reconnecting){lastSync=sync;reconnecting=false;remember();return drawUpdate(prev)}
 }
 function network(q){return single?Promise.resolve(dispatch(q)):remoteCall(q)}
-async function launch(join,local,solo=false){
+async function launch(join,local,solo=false,caseId){
  if(busy)return;
  if(!accountId||!accountData?.nickname)return authPage();
  if(!local){
@@ -848,13 +1016,14 @@ async function launch(join,local,solo=false){
    if(!nickname)return toast('Pick a nickname first.');
 
  }
+ if(shelf)shelf.scroll=window.scrollY||0;
  single=local;code=join?$('#code').value.trim().toUpperCase():makeCode();
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
  if(join){const p=readCheckpoint();if(p&&!p.host&&p.code===code){closeModal();return restoreGame(p)}}
  token=uid();tabTag='';busy=true;
  const submitBtn=$('#enter .btn')||$('#modal [data-act=create]');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Connecting…'}
  try{
-   const reply=await network({action:join?'join':'create',single,solo,code,token,name:nickname,played:playedIds()});
+   const reply=await network({action:join?'join':'create',single,solo,code,token,caseId,name:nickname,played:playedIds()});
    if(reply?.error)throw new Error(reply.error);
    closeModal();update(reply);
  }catch(e){
@@ -898,7 +1067,7 @@ async function appeal(solo=false){
  controller=new AbortController();
  const r=state,turn=r.turn;
  try{
-   const answer=await judgeAppeal({goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),move:r.move,rejection:r.objection,previous:r.rounds.map(x=>x.move)},msg=>{
+   const answer=await judgeAppeal({role:teams.B,goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),move:r.move,rejection:r.objection,previous:r.rounds.map(x=>x.move)},msg=>{
      progressText=msg;if($('#progress'))$('#progress').textContent=msg;
    },controller.signal);
    if(state?.turn===turn&&state.phase==='appeal')await act('verdict',answer);
@@ -906,7 +1075,7 @@ async function appeal(solo=false){
    if(state?.turn===turn&&state.phase==='appeal'){await act('cancel',{failed:true});toast(e.message)}
  }
 }
-async function copy(s,label){try{await navigator.clipboard.writeText(s);toast(label+' copied')}catch{dialog(label,'<input aria-label="'+label+'" id="copyme" readonly value="'+esc(s)+'">','copy');$('#copyme').select()}}
+
 function handle(action,b){
  const editor=({publish:'draft',submit:'move',reject:'reason'})[action];
  if(editor&&blanks(document.getElementById(editor)).length)return toast('Replace the words in brackets.');
@@ -914,7 +1083,8 @@ function handle(action,b){
   case 'skipAdvance':endAdvance();break;
   case 'sound':sound=!sound;save('sound',sound?'on':'off','localStorage');head();if(sound)beep();break;
   case 'close':closeModal();break;
-  case 'help':help();break;
+  case 'openCase':case 'openMap':case 'previousCase':case 'nextCase':case 'moreCases':case 'clearFeed':feedAction(action,b);break;
+  case 'chooseSolo':case 'chooseRoom':case 'chooseShared':launch(false,action!=='chooseRoom',action==='chooseSolo',b.dataset.id);break;
   case 'account':case 'solo':case 'multi':enterGame(action);break;
   case 'sync':b.hidden=true;recordResult(state);break;
   case 'reconnect':location.reload();break;
@@ -939,8 +1109,6 @@ function handle(action,b){
   case 'create':launch(false,false);break;
   case 'single':launch(false,true);break;
   case 'join':roomForm(true);break;
-  case 'invite':copy(inviter(),'Invite link');break;
-  case 'copyCode':copy(code,'Room code');break;
   case 'switch':act('switch',{team:b.dataset.team});break;
   case 'toggleRule':toggleRule(b);break;
   case 'random':
@@ -952,7 +1120,7 @@ function handle(action,b){
     if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
     act('start',{id:state.topic.id,replay:state.replay});break;
   case 'object':
-    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote('Client’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'The clause says … but you …','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
+    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote(teams.B+'’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'Which words does the '+teams.B+' break?','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
     $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
@@ -970,15 +1138,31 @@ function handle(action,b){
  }
 }
 document.addEventListener('input',e=>{
- if(e.target.id==='difficulty')previewDifficulty(e.target);
+ if(e.target.id==='case-search')setFeedFilter(e.target);
+ else if(e.target.id==='difficulty')previewDifficulty(e.target);
  else if(['draft','move','reason'].includes(e.target.id)){rememberDraft(e.target);validateAction()}
  else validateAction();
 });
 // Keep the insertion point and mobile keyboard when a writer opens a hint.
 document.addEventListener('pointerdown',e=>{
+ if(document.documentElement)document.documentElement.classList.add('pointer-input');
  if(e.target.closest('.hint-toggle')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
 });
+document.addEventListener('pointermove',e=>{
+ if(e.target.id==='difficulty'&&e.buttons===1)e.target.closest('.level-control').classList.add('sliding');
+});
+document.addEventListener('pointercancel',e=>{
+ if(e.target.id==='difficulty'&&state?.setup==='difficulty')snapDifficulty(e.target,state.difficulty);
+});
+document.addEventListener('pointerup',()=>{
+ main.querySelector('.level-control.sliding')?.classList.remove('sliding');
+});
 document.addEventListener('click',e=>{
+ const field=e.target;
+ if(field.dataset?.hintUsed&&field.selectionStart===field.selectionEnd){
+   const at=field.selectionStart;
+   selectPrompt(field,blanks(field).find(slot=>slot.index<=at&&at<=slot.index+slot[0].length));
+ }
  const b=e.target.closest('[data-act]');
  if(b&&!b.disabled){handle(b.dataset.act,b)}
  if(e.target===modal&&modal.open){const rect=modal.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closeModal()}
@@ -988,9 +1172,9 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='enter')launch(!!$('#code'),false);
  if(e.target.id==='send'){const input=$('#note');if(await act('chat',{text:input.value})){input.value='';input.focus()}}
 });
-document.addEventListener('change',e=>{if(e.target.id==='difficulty')setDifficulty(+e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
+document.addEventListener('change',e=>{if(e.target.id==='case-level')setFeedFilter(e.target);if(e.target.id==='difficulty')setDifficulty(+e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
-window.addEventListener('loophole-network',e=>{if($('#status'))$('#status').textContent=e.detail.message});
+window.addEventListener('loophole-network',e=>updateRoomStatus(e.detail));
 window.addEventListener('beforeunload',e=>{if(state&&!single&&isHost()&&state.players.length>1&&state.phase!=='over'){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpointNow();else poll()});
 window.addEventListener('pagehide',checkpointNow);
@@ -1043,14 +1227,16 @@ async function restoreGame(prior=readCheckpoint()){
  }finally{recovering=false}
 }
 document.addEventListener('keydown',e=>{
-  if(e.target?.id==='difficulty'&&['ArrowLeft','ArrowDown','ArrowRight','ArrowUp'].includes(e.key)){
+  if(['Tab','ArrowLeft','ArrowDown','ArrowRight','ArrowUp','Home','End','PageUp','PageDown'].includes(e.key))
+   document.documentElement?.classList.remove('pointer-input');
+ if(e.target?.id==='difficulty'&&['ArrowLeft','ArrowDown','ArrowRight','ArrowUp','PageDown','PageUp','Home','End'].includes(e.key)){
     e.preventDefault();
-    const up=['ArrowRight','ArrowUp'].includes(e.key),levels=levelsFor(state.zone);
-    const next=up?levels.find(n=>n>state.difficulty):levels.reverse().find(n=>n<state.difficulty);
+    const up=['ArrowRight','ArrowUp','PageUp'].includes(e.key),levels=levelsFor(state.zone);
+    const next=e.key==='Home'?levels[0]:e.key==='End'?levels.at(-1):up?levels.find(n=>n>state.difficulty):levels.reverse().find(n=>n<state.difficulty);
     if(next)setDifficulty(next);
     return;
-  }
-  if(e.key==='Escape'&&$('#advance')?.hidden===false){endAdvance();return}
+ }
+ if(e.key==='Escape'&&$('#advance')?.hidden===false){endAdvance();return}
   if(['Enter',' '].includes(e.key)&&e.target.dataset?.act==='pin'){e.preventDefault();chooseRegion(e.target.dataset.id)}
 });
 authPage();

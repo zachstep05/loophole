@@ -59,7 +59,7 @@ function board(step,wide=false,unfold=false,portraitView=false){
 
 const caseInk=Object.create(null);
 function briefArt(t){
- const art=caseInk[t.id];
+ const art=caseInk[t.id]||caseInk[t.illustration];
  if(!art)return '';
  const ink=art.replace(/(fill|stroke)="(gold|mint|paper|blue|pink|ink|sky)"/g,'$1="var(--$2)"');
  return '<svg class="brief-art" viewBox="0 0 100 88" aria-hidden="true" stroke="var(--ink)" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'+
@@ -494,4 +494,291 @@ function countryFlag(zone) {
     default: return '';
   }
   return '<svg class="country-flag" aria-hidden="true" viewBox="0 0 90 60" width="24" height="16" stroke="none">'+flag+'</svg>';
+}
+
+
+const hooks={
+  "L09-15": "The museum wants privacy for its neighbours. A photographer reckons the skyline looks better with their living rooms in shot.",
+  "N-HK-02": "Four mates, one booking and a promoter with a strict two-ticket limit. Who’s going to the gig in Kowloon?",
+  "N-IN-01": "The tea club allows 100 g per guest. Can you take home extra Darjeeling for the family teapot?",
+  "N-SG-01": "Three breakfast stalls, one free coffee per customer. Can you bring back a round for the office?",
+  "N-SG-02": "The nursery hopes only the orchids will get their close-up. A visiting florist wants customers to see who turned up.",
+  "N-ZA-02": "How many free scoops of sprinkles can one R100 gift card buy? The yoghurt shop insists the answer is one.",
+  "C-L07-15": "Two hours of free parking fly by. Will the next £5 go to the car park or the shops?",
+  "C-L07-11": "The shop’s $1 coats are limited to one per household. You’ve got a whole family to wrap up warm.",
+  "C-L17-12": "Trying on a cape is free. Can you show it off to the other racers without paying the shop $5?",
+  "C-L12-17": "Every envelope should look alike in the magazine’s prize draw. Yours needs to steal the show.",
+  "C-L15-13": "The art shop says its tiger can’t earn a penny. You reckon it could pay its way at the school fair.",
+  "C-L05-16": "Your ski kit weighs 12 kg. The airline charges €20 above 10 kg. Can you get the lot aboard without paying extra?",
+  "C-L03-15": "The studio sells a class photo to families. One proud parent wants to give the whole town a free look.",
+  "C-N-FR-02": "The breakfast buffet allows one pastry for the road. You’ve got a train to catch and room for two.",
+  "C-N-FR-05": "The café stops pouring free lemonade at 200 ml per table. Yours could happily get through twice that.",
+  "C-N-PH-02": "The cinema sets a ₱300 ticket minimum for free popcorn. Can you bag a tub for less on your gift card?",
+  "C-N-PH-01": "A Cebu bakery throws in a free purple bun with every full-price dozen. Can you get lucky with fewer?",
+  "C-N-IN-02": "Your flight’s delayed and the café offers ₹100 in snack vouchers. Can you stretch that to ₹200 before boarding?",
+  "C-N-ZA-03": "The restaurant offers one free scoop per table after R200 of food. Your table has its sights on seconds.",
+  "C-N-HK-06": "Six ferry rides, one pass and a single HK$100 rain refund. Can a passenger collect twice?",
+  "C-N-AU-01": "Spend the full $10 gift card to earn a bonus cone, says the shop. You want the cone and the credit.",
+  "C-L02-11": "The bakery gives away a loaf’s worth of bread per shopper at closing time. Your picnic calls for two.",
+  "C-N-NZ-03": "Dunedin’s jazz club caps weekend passes at $40. One fan reckons a spare ticket is worth a little extra.",
+  "C-N-NZ-04": "The shop has half-price kayaks for the first 20 people in the queue. You’re number 21.",
+  "L09-18": "The seller used to love telling ghost stories. Now a buyer wants to hear every last one before signing.",
+  "L12-11": "Seven million points for a jet? The drinks brand thinks it’s a joke. The director wants viewers to believe it.",
+  "L26-17": "The café wants its hens out on the grass. The farmer would rather count chickens indoors.",
+  "L05-17": "The plane lands just shy of three hours late. With the orchestra still stuck aboard, who keeps €80 per musician?",
+  "L04-13": "The hotel can squeeze in 20 surprise wedding guests. You’ve got more cousins than that and they’re all coming to dinner.",
+  "L15-15": "The gallery wants another €30,000 if its expert declares the portrait genuine within two years. The collector would rather keep it.",
+  "L13-15": "The producer can’t wait to play the new beat. The label wants every borrowed second signed off first.",
+  "N-SG-06": "The star withdraws permission for rehearsal adverts. The theatre allows 48 hours to take them down, but the sponsor wants longer.",
+  "L14-14": "A huge toy order lands just before the patent expires. Will the inventor get 3% or will the factory keep it?",
+  "L17-13": "A game designer makes a rare costume look easy to win. The app store wants the odds and the price upfront.",
+  "N-FR-06": "The shoe brand promises its boot adverts will stop following shoppers within 24 hours. The agency wants to keep chasing.",
+  "N-IN-08": "The tutors want the true first-time pass rate. Their analyst needs a rosier figure to win another contract."
+};
+function pastryScene(){
+  const repeat=(count,draw)=>Array.from({length:count},(_,i)=>draw(i)).join('');
+  const ink='#192D45',paper='#FFFEF9',blue='#3159B7',sun='#FFD875',rust='#BB5528';
+  return `<svg class="feature-art" aria-hidden="true" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="${ink}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#FFECC0" stroke="none" d="M0 0h520v340H0z"/>
+  <circle cx="120" cy="94" r="58" fill="${sun}" stroke="none"/>
+  <path fill="${paper}" stroke="none" d="M-5 87h76q-2-11-17-10c-5-24-40-24-45-4q-12-1-14 14Zm143-6h121q-6-17-29-13c-7-27-44-30-54-2q-26-4-38 15Zm285 25h110V77q-20-17-40 4-24-13-35 11-24-2-35 14Z"/>
+  <path stroke="${blue}" stroke-width="3.2" d="M208 26q12 0 16 9 3-10 14-13m-2 24q9 1 12 7 3-7 11-9M40 38q9 1 12 8 2-8 11-10"/>
+  <g stroke-width="2.8">
+    <path fill="#B8DDCF" d="M-5 195v-63h9v-18h8v18h26v-8h13v16h26v-18h22v18h50v-21h16v-10h10v10h22v16h42v-14h16v-10h9v10h34v20h141v-22h33v-12h10v12h13v10h33v66Z"/>
+    <path fill="${blue}" d="M-4 154l8-22h34l10 22Zm40 10 10-23h39l9 23Zm105-21 8-24h48l9 24Zm89 1 9-23h59l10 23Zm203-2 6-23h56l9 23Z"/>
+    <path fill="${paper}" d="M16 154v-10q4-6 8 0v10Zm141-11v-11q5-8 10 0v11Zm24 0v-11q5-8 10 0v11Zm282-1v-11q4-6 8 0v11Z"/>
+    <path d="M8 165v10m12-10v10m17-4v10m418-24v10m13-10v10m13-10v10m24-21v8"/>
+    <path fill="${paper}" d="M52 181Q89 140 97 51h8q6 84 46 130h-21c-6-33-52-33-58 0Z"/>
+    <path d="M101 30v14m-4 7 1-8h6l1 8m-6 5q-1 61-39 121m43-118q4 67 40 118M90 99l18-11-13-8 10-7m-23 57 29-24m8 26-28-26m-13 29 8 12 11-12 11 12 11-12"/>
+    <path fill="${blue}" d="M93 50h16v6H93zm-7 49h30v6H86zm-14 31h58v7H72Z"/>
+    <path fill="#71B8A7" d="M-5 193v-18q13-24 30-5 6-10 17-10c-2-26 35-26 36 1q28-6 31 32Zm415 0q-1-22 17-28 4-26 28-17 10-20 28-9 15-20 41-3v57Z"/>
+    <path d="M41 171q4-8 13-6m408-9q6-8 13-4m21-4q7-8 14-5"/>
+  </g>
+  <path fill="${paper}" stroke="none" d="M0 191h520v149H0z"/>
+  <g stroke="#F16A54" stroke-width="21" stroke-linecap="butt">
+    <path opacity=".52" d="${repeat(17,i=>'M'+(i*44-85)+' 191l-80 162')}"/>
+    <path opacity=".52" d="M0 204h520M0 240h520M0 276h520M0 312h520M0 348h520"/>
+  </g>
+  <path d="M0 191h520"/>
+  <ellipse cx="394" cy="270" rx="89" ry="18" fill="${ink}" stroke="none"/>
+  <g transform="rotate(6 379 165)">
+    <path stroke-width="3" d="M348 51c-18-16 13-22-1-36m26 31c-17-16 11-22-2-38m27 39c-12-12 9-16 3-28"/>
+    <path fill="${paper}" d="M301 91l23 169c2 19 111 19 113 0l22-169Z"/>
+    <path fill="#EEDDC0" stroke="none" d="M434 108q-7 86-24 162 24-2 25-12l19-152Zm-129-8 2 16q70 20 147 0l2-16Z"/>
+    <path stroke="${blue}" stroke-width="3" d="M326 244q53 18 109 0m-109 8q53 17 108 0"/>
+    <path fill="${blue}" d="M304 133q69 19 152 0l-12 91q-67 20-129-1Z"/>
+    <path stroke="${paper}" stroke-width="2.5" d="M311 142q67 17 138 0m-129 75q60 17 119 0"/>
+    <g transform="translate(380 185)" stroke="${sun}" stroke-width="3.5">
+      <circle r="19" fill="${sun}"/>
+      ${repeat(16,i=>'<path transform="rotate('+(22.5*i)+')" d="M0 -26v-'+(i%2?4:8)+'"/>')}
+    </g>
+    <path fill="${ink}" d="M298 81l8-17q7-13 74-12 68 0 73 13l7 17 5 5v14c-6 14-161 14-170 0l-1-13Z"/>
+    <path fill="${blue}" d="M306 65c2-16 143-17 147 0 5 15-146 17-147 0Z"/>
+    <path stroke="${paper}" stroke-width="3" d="M319 65q19-6 50-5m-61 23q66 12 143-1m-149 15q14 4 37 5"/>
+    <path d="M397 66h24" stroke-width="6"/>
+  </g>
+  <ellipse cx="200" cy="264" rx="170" ry="57" fill="${ink}" stroke="none"/>
+  <ellipse cx="190" cy="256" rx="171" ry="56" fill="${paper}"/>
+  <ellipse cx="190" cy="254" rx="161" ry="49" stroke="${blue}" stroke-width="5"/>
+  <ellipse cx="190" cy="252" rx="141" ry="38" stroke="${blue}" stroke-width="2.5"/>
+  <path fill="#EEDDC0" stroke="none" d="M48 243q0-31 125-39t157 21q24 22-52 40c-40 7-64-13-96-5q-111 32-134-17Z"/>
+  <g transform="rotate(-7 187 202)" stroke-width="4.5">
+    <path fill="#ED912E" d="M97 208q-10 25 33 47c9 5 0 11-14 10-33-2-67-19-70-49q-2-19 19-26Zm182-2q8 23-29 48c-11 7-2 12 12 10 42-6 69-28 68-58l-21-15Z"/>
+    <path fill="${sun}" d="M61 179c-22 11-31 45-2 62q17 10 32-2l14-17-12-52Zm251 2c29 12 31 53-1 63q-21 7-32-13l-9-26 13-38Z"/>
+    <path fill="#F9AE36" d="M108 139q-32-1-50 40c-11 24 6 55 32 59l37-20Zm156 0q46 2 57 48 3 32-31 52l-41-22Z"/>
+    <path fill="${sun}" d="M150 123q-32-14-58 21c-21 29-6 77 23 90q16 6 43-9Zm75-2q29-13 51 16c26 34 19 80-11 96q-12 6-42-7Z"/>
+    <path d="M122 125c-8 32 3 79 23 101q10 10 41 9 35 2 46-10c20-29 28-77 19-102-6-14-35-21-62-21-31 1-62 7-67 23Z" fill="#FFBA43"/>
+    <path fill="#FFE89C" stroke="none" d="M126 126q21-23 64-21 45-1 57 18-46-8-79 9l-5-6q-27 11-36 23Zm-9 5q-20 11-26 33l9-2q7-13 16-17Zm142 3q20 7 25 37l-12-14-13-6Zm-192 47q4-15 18-21l-4 12Z"/>
+    <path fill="#D7712D" stroke="none" d="M134 202q30 15 48 10l-1 6q37-1 62-24-6 31-26 36-21 4-46 2-27-1-37-30Zm-45-11q20 26 44 22l8 13q-34 18-52-35Zm153 37q31-10 42-34-3 29-23 36Zm-179-21q9 15 28 21l4 4q-19 6-32-25Zm234 19q18-9 21-24-1 17-18 29Z"/>
+    <path stroke="${rust}" stroke-width="3" d="M131 141q0 36 14 59m-6-52q2 17 8 28m93-51q11 27-5 70m-4-37q-2 17-8 29M100 157q-12 24 4 45m10-22q2 15 11 23m150-37q9 27-11 44m-3-38q1 11-6 23m-183-7q-5 12 4 22m226-26q8 13-1 25M82 249l13 6m190-3 8-4"/>
+    <path stroke="${paper}" stroke-width="4.5" d="M147 127q13-8 29-9m13-1 6-1m-80 25-7 7m151 1 7 6m-104-9 6-3"/>
+    <path stroke-width="3" d="M160 222l5 2m45-1 7-3m-111-6 7 5m159-78 4 6m-218 74 4 5m249 5-6 4"/>
+  </g>
+  <path fill="${sun}" stroke-width="2.6" d="M166 263l7-7 7 8-5 4Zm34-6 3-5 5 4-3 5Zm24 21 4-9 8 6-3 5Zm-79 4 4-4 4 5-5 2Z"/>
+  </svg>`;
+}
+
+function parkingScene(){
+  const ink='#192D45', paper='#FFFEF9', blue='#3159B7', gold='#FFD875';
+  const wheel=x=>`<g transform="translate(${x} 263)">
+    <circle r="34" fill="${ink}"/><circle r="26" fill="${paper}"/>
+    <circle r="18" fill="#95B5DD"/><circle r="11" fill="${paper}"/>
+    <path d="M-6 0q1-5 6-6" stroke="#86ADDC" stroke-width="3"/>
+  </g>`;
+  return `<svg class="feature-art" aria-hidden="true" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <path fill="#D6E9FA" d="M0 0h520v340H0z"/>
+  <path fill="${paper}" d="M-3 59V32q13-9 24-4C30-2 73 5 75 33q22-10 31 8 25-4 32 18ZM271 68q5-15 22-13c2-23 39-29 47-3q18-4 24 16Z"/>
+  <path fill="#B8D4EE" d="M0 208V118h22V91h23V78h7v13h5V80h6v11h14v40h16V110h19V89h8v21h28v33h127v-33h11V91h7v19h17v-9h19V78h9v23h28v126H0Z"/>
+  <g fill="#E1EEFA">
+    <path d="M2 129h8v15H2zM110 118h8v18h-8zM129 118h8v18h-8zM291 120h8v14h-8zM312 114h7v13h-7zM328 114h7v13h-7z"/>
+  </g>
+  <g stroke="#88AFCF" stroke-width="2.2">
+    <path fill="#B8D4EE" d="M309 143V63h28v80M306 65l10-19V35l7-17 7 17v11l10 19Z"/>
+    <path d="M323 13v7m-8 16h16m-17 10h18m-24 46h30m-22 7v26m7-26v26m7-26v26"/>
+    <circle cx="323" cy="78" r="10" fill="#F4F8F6"/>
+    <path d="M323 72v6l4 3"/>
+  </g>
+  <path fill="#F7EACF" d="M0 229h520v42H0z"/>
+  <path fill="#91B5DB" d="M0 269h520v71H0z"/>
+  <path stroke="#7094B8" stroke-width="2" d="M0 260h520M0 269h520M47 260v9m422-9v9"/>
+  <path stroke="${paper}" stroke-width="5" d="M26 320h69m31 0h89m30 0h72m32 0h54m30 0h73"/>
+  <g stroke="#527591" stroke-width="2.4">
+   <path fill="#F9C6AD" d="M354-3h170v237H354Z"/>
+   <path fill="#FDE5CB" d="M354-3h146v83H354Z"/>
+   ${[373,457].map(x=>`<g transform="translate(${x} 0)">
+    <path fill="${paper}" d="M0-3h52v62H0Z"/>
+    <path fill="#A0C9E1" d="M6-3h40v56H6Z"/>
+    <path d="M6 19h40M26 0v53"/>
+    <path fill="${paper}" d="M-5 55h62v8H-5z"/>
+   </g>`).join('')}
+   <path fill="#89C9BC" d="M352 77h173v166H352z"/>
+   <path fill="#D2EBF4" d="M373 118h113v92H373zM501 118h30v122h-30z"/>
+   <path fill="#B4D6E9" stroke="none" d="M375 132h109v21H375zM503 132h17v21h-17z"/>
+   <path d="M396 184l24-25m-10 32 28-30m23 10 9-10" stroke="${paper}" stroke-width="5"/>
+   <path d="M430 143v67m-56-34h111m16-1h24"/>
+   <path fill="#C5E8D4" d="M365 209h126v7H365zm-19 25h149v10H346zM343 74h183v9H343z"/>
+   <path fill="${paper}" d="M352 83h186v39H330Z"/>
+   ${Array.from({length:7},(_,i)=>`<path d="M${352+i*28} 83h28l${-21+3*i} 39v5a15.5 15.5 0 0 1-31 0v-5Z" fill="${i%2?paper:gold}"/>`).join('')}
+   <path d="M330 122h192"/>
+   <path fill="#8BC9AC" d="M-3 171q24-13 31 12 14-3 19 13 14-18 34-3 24-4 28 17 24-5 23 27H-3Z"/>
+   <path fill="#63AC96" d="M-2 205q28-13 37 19 24-14 31 10h34v7H-2Z"/>
+   <path d="M0 243h110m-96-18-5-5m68-13 6-7"/>
+   <path fill="#A1DAB6" d="M448 215q-5-13 10-21-5-14 10-16 4-16 20-8 17-6 22 15 10 3 8 15l10 5v19h-80Z"/>
+   <path fill="#63AC96" d="M450 220q4-17 24-12 6-15 20-10 12-16 29-12v38h-73Z"/>
+   <path d="M472 186l4-4m20 33 7-6m-17-1 2-3"/>
+   <path fill="#F99D80" d="M454 221h57l-6 31h-45Z"/>
+   <rect x="448" y="217" width="70" height="9" rx="3" fill="#FFCE91"/>
+  </g>
+  <g stroke="${ink}" stroke-width="4">
+   <ellipse cx="68" cy="252" rx="32" ry="5" fill="#D3C5AB" stroke="none"/>
+   <path fill="#A2BEE0" d="M63 106h10v141H63z"/>
+   <path fill="${ink}" d="M60 236h16l4 15H56Z"/>
+   <rect x="30" y="58" width="81" height="86" rx="10" fill="${ink}"/>
+   <rect x="26" y="54" width="81" height="86" rx="10" fill="${paper}"/>
+   <rect x="32" y="60" width="69" height="74" rx="6" fill="${blue}" stroke="none"/>
+   <path d="M56 116V78h14a12 12 0 0 1 0 24H56" stroke="${paper}" stroke-width="10"/>
+   <ellipse cx="257" cy="292" rx="191" ry="10" fill="#688FBC" stroke="none"/>
+   <path fill="${ink}" d="M103 224h301v37H103Z"/>
+   <path fill="#F64B3F" d="M85 245l6-38q2-14 21-22l22-43q6-12 26-12h110q24 0 37 16l34 40 40 6q35 5 38 32l4 27q1 10-11 11h-12a42 42 0 0 0-84 0H192a42 42 0 0 0-84 0h-15q-11 0-8-17Z"/>
+   <path fill="#D1EBF7" d="M128 185l18-37q2-5 10-5h44v42Zm85 0v-42h58q13 0 23 12l25 30Z"/>
+   <path d="M277 184q12-21 26 0" stroke-width="4"/>
+   <path fill="#FFA29A" d="M216 182v-15a7 7 0 0 1 14 0l2 15Z" stroke-width="3"/>
+   <path d="M150 178l14-26m-2 26 12-23m71 22 16-26m-4 26 12-20" stroke="${paper}" stroke-width="5"/>
+   <path d="M110 198h213q25 0 36 6M206 190v52q0 9 10 9h81q9 0 11-9l9-45" stroke-width="2.6"/>
+   <path d="M99 218q-2 2-3 14m21-9q13-16 36-14m176 10q17-12 37-7m-149 30h80m48-47 32 5" stroke="#FFAA8C" stroke-width="5"/>
+   <path d="M98 197h-8q-7 0-7 8v10q0 6 7 6h5Z" fill="#FFBE4C"/>
+   <rect x="216" y="204" width="23" height="7" rx="3.5" fill="${paper}" stroke-width="3"/>
+   <path d="M313 189l9-12" stroke-width="5"/>
+   <rect x="316" y="169" width="20" height="13" rx="6" fill="${paper}"/>
+   <path d="M412 207q-15-4-15 11t22 10Z" fill="${gold}"/>
+   <path d="M408 237h13m-11 6h12" stroke-width="3"/>
+   <path d="M102 248H85a7 7 0 0 0 0 14h17Zm304 0h17a7 7 0 0 1 0 14h-17Z" fill="${paper}"/>
+   ${wheel(150)}${wheel(358)}
+   <path d="M129 138q2-14 22-16 58-6 126 0 23 2 29 16Z" fill="${paper}"/>
+   <path d="M162 121v-13m115 13v-13" stroke-width="6"/>
+   <g transform="rotate(-8 180 108)">
+    <path d="M155 64q-2-38 22-38t22 38"/>
+    <path d="M140 51h66l5 57h-74Z" fill="${gold}"/>
+    <path d="M194 51l-3 57h20l-5-57Z" fill="#F8AE4B" stroke-width="3"/>
+    <path d="M151 64l-1 20" stroke="${paper}" stroke-width="5"/>
+   </g>
+   <g transform="rotate(8 265 108)">
+    <path d="M248 81q-6-34 11-37t19 34"/>
+    <path d="M235 62h61l5 48h-70Z" fill="#7ED8C0"/>
+    <path d="M278 62l3 48h20l-5-48Z" fill="#50B599" stroke-width="3"/>
+    <path d="M252 75q1 17 12 17t9-17" stroke-width="3"/>
+   </g>
+   <path d="M218 73c-31-3-34-25-19-24 12 1 19 24 19 24s7-24 19-24c14 0 11 22-19 24Z" fill="#FF8472" stroke-width="3.5"/>
+   <rect x="178" y="77" width="80" height="33" rx="2" fill="#FFF3D6"/>
+   <rect x="174" y="71" width="88" height="12" rx="2" fill="${paper}"/>
+   <path d="M210 71h15v39h-15Z" fill="#FF7163" stroke-width="3"/>
+   <rect x="133" y="106" width="174" height="9" rx="4.5" fill="${paper}"/>
+  </g>
+ </svg>`;
+}
+
+function skiScene(){
+  const ski=(x,y,angle)=>`<g transform="translate(${x} ${y}) rotate(${angle})">
+    <path fill="#FFD875" d="M-12 230Q-6 133-13 38C-15 17-9 0 0 0S15 17 13 38Q6 133 12 230Z"/>
+    <path fill="#F66A50" d="M-13 38l26-18v18L-12 56Z"/>
+    <path d="M-11 69l23-17M-10 114l20-13"/>
+    <path fill="#FFFEF9" d="M-8 124H8l3 23h-22zM-9 176H9v20H-9z"/>
+  </g>`;
+  const boot=(x,y,angle,scale,shell)=>`<g transform="translate(${x} ${y}) rotate(${angle} 80 64) scale(${scale})">
+    <path fill="#192D45" d="M10 34L6 10Q5 5 11 4L56 1q6 0 8 9l4 20z"/>
+    <path fill="#FFFEF9" d="M49 33L54 5Q55 0 62 0h13q7 0 6 7l-6 29z"/>
+    <path fill="${shell}" d="M13 20l66-7-1 38q0 13 14 20l31 9q28 5 28 27v8H13v-10L21 80z"/>
+    <path fill="#FFD875" d="M77 52q1 11 12 17l15 6-13 21-27-11z"/>
+    <path fill="#FFFEF9" d="M10 106h41l12 5h55l10-7h23q7 0 7 8v9H10z"/>
+    <path fill="#192D45" d="M10 121h44v7H10zm76 0h72v7H86z"/>
+    <path fill="${shell}" d="M6 21l59-7 7 30q5 22-9 35l-18 17-24-16z"/>
+    <path fill="#FFFEF9" d="M9 31l56-6 2 11-55 6zm5 23 55-6 1 11-53 6z"/>
+    <path fill="#FFD875" d="M41 26l16-2 2 14-17 2zm5 23 16-2 2 14-17 2z"/>
+    <circle cx="38" cy="80" r="7" fill="#FFFEF9"/>
+    <path d="M60 86l19 8 11 17m31-30-10 15"/>
+    <path fill="#FFFEF9" d="M82 67l12 4-12 22-13-6zm23 9 12 4-9 18-13-3z"/>
+    <path d="M127 89q12 2 14 8" stroke="#FFFEF9" stroke-width="4"/>
+  </g>`;
+  return `<svg class="feature-art" aria-hidden="true" viewBox="0 0 520 340" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <path fill="#D8F1E5" d="M0 0h520v340H0z"/>
+  <circle fill="#FFD875" cx="314" cy="79" r="54"/>
+  <g fill="#FFFEF9">
+    <path d="M-6 69h92q-2-12-15-12-4-21-25-16-10-22-31-11Q4 37 4 50q-10-1-10 19z"/>
+    <path d="M391 63h133V40q-13-4-21 2-4-15-19-15-17 0-21 17-17-6-26 9-33-4-46 10z"/>
+    <path d="M219 77h55q-4-9-14-8-4-12-14-11-9 2-12 11-10-2-15 8z"/>
+  </g>
+  <g stroke="#192D45" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" fill="none">
+    <path d="M-4 97q32 0 65-10c33-10 47-30 34-36-19-8-25 34 24 15l13-5" stroke-dasharray="5 7"/>
+    <g transform="translate(174 42) rotate(-15)">
+      <path fill="#FFFEF9" d="M-38 5l-8-17h8l14 11h15l-11-21h8L9-1h18q11 0 16 8 0 6-15 6H9l-21 19h-9l11-19h-15q-12 0-13-8z"/>
+      <path d="M29 0l-3 6h15" fill="#3159B7"/>
+      <path d="M-23 5h2m7 0h2m7 0h2m7 0h2m7 0h2"/>
+    </g>
+    <path fill="#A3D9CB" d="M-8 150L46 92l45 47 44-34 39 35 73-78 32 42 18-15 35 44 51-47 46 48 45-40 54 54v101H-8Z"/>
+    <path fill="#FFFEF9" d="M12 129l34-37 30 32-18-5-7 12-14-11zM202 110l45-48 32 42-16-6-9 11-15-12-12 18-7-10zM353 114l30-28 39 41-24-8-13 4-5-15-11 9zM450 116l24-22 30 30-24-8-6 7-9-11z"/>
+    <path d="M247 62l-8 35m8 13-11 19m64-32 12 30m71-41-3 22"/>
+    <path fill="#78B9B0" d="M-6 143l66 42 49-14 49 28 87-49 29 11 50-52 45 55 62-28 37 15 59-21v113H-6z"/>
+    <path fill="#FFFEF9" d="M295 139l29-30 25 31-17-6-7 12-10-15z"/>
+    <path fill="#FFFEF9" d="M-6 183q72-8 150 13 125 27 208-2 97-28 176-18v170H-6Z"/>
+    <path fill="#69B3A0" d="M23 125L7 161h9L1 187h13L0 212h49l-16-25h12l-15-26h8zM489 136l-16 32h9l-15 25h10l-13 22h49l-14-22h12l-16-25h9z"/>
+    <path d="M23 151v73m0-45-9-8m9 22 11-10m455-26v68m0-34 10-11m-10 24-10-9M5 224q17-5 35-2m440 4q18-6 34-5"/>
+  </g>
+  <path fill="#B7DCD4" d="M41 305q67-24 176-13 33-14 144-11 115 4 131 20 7 12-81 14-88 7-208 3-170 4-162-13z"/>
+  <g fill="none" stroke="#192D45" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    ${ski(343,32,16)}${ski(395,44,19)}
+    <g transform="rotate(-5 165 216)">
+      <path fill="#FFFEF9" d="M126 141V88q0-10 10-10h56q9 0 9 9v54h-10V90h-55v51z"/>
+      <rect x="122" y="73" width="83" height="17" rx="7" fill="#192D45"/>
+      <path d="M136 79h40" stroke="#FFFEF9" stroke-width="3"/>
+      <rect x="49" y="173" width="21" height="53" rx="7" fill="#192D45"/>
+      <rect x="86" y="274" width="25" height="23" rx="9" fill="#192D45"/>
+      <rect x="220" y="274" width="25" height="23" rx="9" fill="#192D45"/>
+      <rect x="58" y="126" width="223" height="159" rx="23" fill="#203F87"/>
+      <rect x="58" y="126" width="203" height="159" rx="23" fill="#3159B7"/>
+      <path d="M74 164v-12q0-11 12-11h37m18 0h9" stroke="#B6CFFB"/>
+      <path d="M77 249v13q0 9 10 9h137m21-5v-23M271 156v62" stroke="#192D45" stroke-width="3"/>
+      <path fill="#FFD875" d="M93 126h16v159H93zM209 126h16v159h-16z"/>
+      <path d="M101 165v6m116-6v6m-116 70v6m116-6v6" stroke-width="3"/>
+      <rect x="87" y="184" width="28" height="32" rx="5" fill="#FFFEF9"/>
+      <rect x="203" y="184" width="28" height="32" rx="5" fill="#FFFEF9"/>
+      <path fill="#FFD875" d="M92 191h18v12H92zm116 0h18v12h-18z"/>
+      <path d="M101 199v10m116-10v10"/>
+      <g transform="rotate(12 159 200)" stroke-width="3">
+        <circle cx="159" cy="200" r="33" fill="#FFFEF9"/>
+        <circle cx="159" cy="200" r="27" fill="#A3D9CB"/>
+        <circle cx="170" cy="191" r="7" fill="#FFD875" stroke-width="2"/>
+        <path d="M135 212l18-26 10 16 6-5 12 18-20 1z" fill="#FFFEF9"/>
+        <path d="M139 214q21-8 39 2" stroke="#3159B7" stroke-width="4"/>
+      </g>
+      <path d="M191 80q28 3 32 38" stroke-width="3"/>
+      <g transform="rotate(-20 227 131)" stroke-width="3">
+        <path d="M206 120l12-10h14l10 10v38h-36z" fill="#F97051"/>
+        <circle cx="224" cy="119" r="3" fill="#FFFEF9"/>
+        <path d="M213 132h22m-22 8h15" stroke="#FFFEF9"/>
+      </g>
+    </g>
+    ${boot(332,140,7,0.91,'#DB4F40')}
+    ${boot(255,170,-4,1.06,'#FF694F')}
+  </g>
+  </svg>`;
 }
