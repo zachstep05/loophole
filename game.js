@@ -5,6 +5,15 @@ function makeCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.
 function check(condition,msg='That turn has already ended.'){if(!condition)throw new Error(msg)}
 function entry(s,max,min=1){check(typeof s==='string'&&s.trim().length>=min&&s.trim().length<=max,'Enter '+min+'–'+max+' characters.');return s.trim()}
 const normal=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Both sides must give the judge words to consider. The judge weighs their merits.
+function validArgument(text){
+  if(typeof text!=='string')return false;
+  const s=text.trim();
+  if(s.length<4||s.length>350)return false;
+  const words=s.normalize('NFKC').toLowerCase().match(/\p{L}[\p{L}\p{M}]*/gu)||[];
+  const filler=/^(?:(.)\1*|dummy|placeholder|test(?:ing)?|(?:asdf?|qwerty|abcd|blah)+|lorem|ipsum|idk|nope|none|tbd)$/u;
+  return words.some(w=>!filler.test(w));
+}
 // A/B are permanent score keys across all disputes.
 const challengerName=topic=>topic&&!topic.customer?'Challenger':'Customer';
 const sideFor=r=>['draft','review'].includes(r.phase)?'A':'B';
@@ -105,7 +114,7 @@ function dispatch(q){
     check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
     if(pickLocation)openFeaturedMap(match,q.caseId);
     else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
     if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
@@ -130,6 +139,7 @@ function dispatch(q){
   if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
   r.setup??=r.phase==='lobby'?(r.zone||r.picked?'brief':'map'):'roles';
   r.fromFeed??=false;
+  if(typeof r.appealReason!=='string')r.appealReason='';
   if(r.mapChoice===undefined)r.mapChoice=r.zone||null;
   if(!locations.includes(r.mapChoice))r.mapChoice=null;
   if(a==='create'&&q.restore){
@@ -182,14 +192,14 @@ function dispatch(q){
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
   function advance(){
-    r.rounds.push({contract:r.contract,move:r.move,judged:!!r.verdict,reason:r.verdict?.reason||''});
-    r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,valid:true,judgment:r.verdict?.reason});
+    r.rounds.push({contract:r.contract,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||''});
+    r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:true,judgment:r.verdict?.reason});
     if(r.rounds.length===5)end('B','Five loopholes in five rounds.');
     else transition('draft');
   }
   function retry(){
-    r.attempts.push({step:r.rounds.length+1,move:r.move,objection:r.objection,valid:false,judgment:r.verdict?.reason});
-    transition('hunt');r.until=now+r.left;r.move='';r.objection='';r.verdict=null;
+    r.attempts.push({step:r.rounds.length+1,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:false,judgment:r.verdict?.reason});
+    transition('hunt');r.until=now+r.left;r.move='';r.objection='';r.appealReason='';r.aiError='';r.verdict=null;
   }
   function remove(id){
     check(id!==r.host,'The host closes the room by leaving.');
@@ -201,7 +211,7 @@ function dispatch(q){
     r.version++;
   }
   if(r.phase==='hunt'&&r.until<=now){r.left=0;end('A','Time ran out. The clause holds.')}
-  if(r.phase==='appeal'&&now-r.askedAt>620000){transition('reject');r.aiError='The judge timed out. Try again or accept the rejection.'}
+  if(r.phase==='appeal'&&now-r.askedAt>620000){transition('reject');r.aiError='The judge timed out. Try again or revise your move.'}
   if(!['state','join','create'].includes(a)){
     if(r.phase==='lobby'&&r.setup==='waiting'){
       check(['leave','kick','readyRoom'].includes(a),'Wait for the host to continue.');
@@ -212,7 +222,7 @@ function dispatch(q){
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
       else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
-      Object.assign(r,{rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',left:0,verdict:null,win:'',reason:'',aiError:''});
+      Object.assign(r,{rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
@@ -288,22 +298,31 @@ function dispatch(q){
       if(a==='publish'&&r.phase==='draft'){
         const c=entry(q.text,r.solo==='B'?2700:1200,5);
         check(!r.rounds.some(p=>normal(c)===normal(p.contract)),'Revise the contract to close the last loophole.');
-        r.contract=c;r.move='';r.objection='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
+        r.contract=c;r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
       }else if(a==='reveal'&&r.phase==='sealed'){
         transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
         const move=entry(q.text,400,4);
         check(!r.attempts.some(p=>normal(p.move)===normal(move)),'That move was already tried. Find a different one.');
-        r.move=move;r.left=r.until-now;r.aiError='';if(r.solo){r.juror=me.id;r.askedAt=now;transition('appeal')}else transition('review');
+        r.move=move;r.left=r.until-now;r.appealReason='';r.aiError='';if(r.solo){r.juror=me.id;r.askedAt=now;transition('appeal')}else transition('review');
       }else if(a==='robotFailed'&&r.solo==='A'&&r.phase==='hunt'){
         r.left=r.until-now;transition('robotError');
       }else if(a==='robotRetry'&&r.solo==='A'&&r.phase==='robotError'){
         transition('hunt');r.until=now+r.left;
       }else if(a==='giveup'&&r.phase==='hunt')end('A','The '+challengerName(r.topic)+' conceded.');
       else if(a==='accept'&&r.phase==='review')advance();
-      else if(a==='reject'&&r.phase==='review'){r.objection=entry(q.text,350,4);transition('reject')}
+      else if(a==='reject'&&r.phase==='review'){
+        check(validArgument(q.text),'Explain your objection in 4–350 characters.');
+        r.objection=q.text.trim();transition('reject');
+      }
       else if(a==='retry'&&r.phase==='reject')retry();
-      else if(a==='contest'&&r.phase==='reject'){r.juror=me.id;r.askedAt=now;r.aiError='';transition('appeal')}
+      else if(a==='contest'&&r.phase==='reject'){
+        if(!r.solo){
+          check(validArgument(q.text),'Explain your appeal in 4–350 characters.');
+          r.appealReason=q.text.trim();
+        }
+        r.juror=me.id;r.askedAt=now;r.aiError='';transition('appeal');
+      }
       else if(a==='cancel'&&r.phase==='appeal'){
         check(r.juror===me.id||now-r.askedAt>30000);
         r.aiError=q.failed?'The judge could not run. Check your connection and try again.':'';transition('reject');

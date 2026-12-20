@@ -306,6 +306,8 @@ function openProfile() {
 function writingHint(room,id) {
  const n=Math.min(room.rounds.length,4);
  if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
+ if(id==='appealReason')return 'I disagree because [why the objection misses your point].';
+ if(!n&&room.topic?.id==='C-L05-16'&&id==='draft')return 'The €20 fee applies when [what counts as overweight] and [how we show the fee].';
  if(id==='draft')return [
   'The '+challengerName(room.topic)+' must [required action] by [deadline].',
   'This also applies when [gap from the last round].',
@@ -315,6 +317,7 @@ function writingHint(room,id) {
  ][n];
  const old=room.attempts.at(-1);
  if(old&&!old.valid&&old.step===n+1)return 'This follows “[exact words]” because [why it fits].';
+ if(!n&&room.topic?.id==='C-L05-16'&&id==='move')return 'My booking showed [what I saw]. That matters because [which part of the clause it affects].';
  return [
   'I can [your move] because the clause only says “[exact words]”.',
   'I still meet [requirement] by [new approach].',
@@ -353,6 +356,7 @@ let shelf=null;
 function caseCard(t,index){
  const route='data-id="'+t.id+'"',heading='featured-'+t.id;
  return '<article class="case-card" aria-labelledby="'+heading+'">'+briefArt(t,true,index)+
+  '<span class="case-difficulty">'+levelName[t.level]+' difficulty</span>'+
   '<div class="case-copy"><h3 id="'+heading+'">'+esc(t.title)+'</h3>'+
   '<p>'+esc(featuredCases[t.id][0])+'</p><div class="case-actions">'+
   btn('Play solo','playSolo','small quiet','',route)+
@@ -367,7 +371,8 @@ function feedPage(){
  return '<div class="feed">'+recoveryButton()+
   '<section class="room-banner"><h2>Play with friends</h2><div>'+
   btn('Create room','create','','add')+btn(invited?'Join '+defaultRoom:'Join room','join','quiet')+
-  '</div></section><section class="featured" aria-labelledby="featured-title"><h2 id="featured-title">Featured cases:</h2>'+
+  '</div></section><div class="solo-choice">No friends? '+btn('Play solo','solo','small quiet')+'</div>'+
+  '<section class="featured" aria-labelledby="featured-title"><h2 id="featured-title">Featured cases:</h2>'+
   '<div class="case-grid">'+ids.map((id,i)=>caseCard(localById.get(id),i)).join('')+'</div></section></div>';
 }
 
@@ -408,7 +413,7 @@ function head(){
  if(!state||state.phase==='lobby')document.title='Loophole';
  const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
  const left=state?'<div class="brand">'+logotype()+'</div>':'<h1 class="brand">'+logotype()+'</h1>';
- const right=state?soundButton+hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game'):
+ const right=state?soundButton+(state.phase==='over'?'':hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game')):
     soundButton+profileButton();
  bar.innerHTML=left+'<div class="toolrow">'+right+'</div>';
 }
@@ -449,7 +454,9 @@ function positions(t,selected){
 }
 function roleInfo(side){
  const t=state.topic;
- return roleHeading(t,side,{showAction:true})+'<span class="role-aim">'+esc(side==='A'?t.brief:t.aim)+'</span>';
+ const goal=side==='A'?t.brief:t.aim,stance=argumentFor(t,side);
+ const quote=stance&&stance!==goal?'<span class="role-stance">“'+esc(stance.replaceAll('“','‘').replaceAll('”','’'))+'”</span>':'';
+ return roleHeading(t,side,{showAction:true})+'<span class="role-aim">'+esc(goal)+'</span>'+quote;
 }
 function rosterMember(p){
  const kick=isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'';
@@ -557,7 +564,7 @@ function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
  const shuffle=host&&!fixedBrief(state)?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
  const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
-  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<div><h2 aria-live="polite">'+esc(t.title)+'</h2>'+briefIntro(t)+'</div></div>'+positions(t)+briefRule(t)+'</article>';
+  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<div><h2 aria-live="polite">'+esc(t.title)+'</h2>'+briefIntro(t)+'</div></div>'+briefRule(t)+'</article>';
  return '<section class="panel setup brief-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content">'+shuffle+body+'</div></section>'+
   setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
@@ -597,16 +604,34 @@ function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
 function matchBrief(t){
- return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+briefIntro(t)+positions(t,mySide(state))+
-  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</aside>';
+ return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+briefIntro(t)+
+  '<details class="case-details"><summary>Details'+icon('down')+'</summary>'+positions(t,mySide(state))+
+  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</details></aside>';
 }
+const writingActions={draft:'publish',move:'submit',reason:'reject',appealReason:'judge'};
 function writer(id,label,limit,placeholder,value='',rows=3){
  const saved=readDraft(),draft=saved?.field===id?saved:null;
  if(draft)value=draft.text;
  const used=draft?.hintUsed||blanks({id,value}).length>0;
  return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
  '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'"'+(used?' hidden':'')+'>'+icon('bulb')+'<span>Hint</span></button></div>'+
- '<textarea id="'+id+'"'+(used?' data-hint-used="true"':'')+' maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
+ '<textarea id="'+id+'"'+(used?' data-hint-used="true"':'')+' required minlength="'+(id==='draft'?5:4)+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
+}
+function disputeDialog(appealing){
+ const r=state;
+ if(!r||r.solo||!active()||r.phase!==(appealing?'reject':'review'))return;
+ const reference=matchBrief(r.topic)+quote('Clause',r.contract,'clause')+
+   quote(appealing?'Your argument':esc(actor(r.topic,'B'))+'’s argument',r.move,'accent');
+ if(appealing){
+   dialog('Your appeal',reference+quote('Company objection',r.objection,'clause')+
+     writer('appealReason','Why should your argument count?',350,'Answer the objection using the exact words of the clause.',r.appealReason||'')+
+     btn('Send to judge','judge','full','gavel','disabled'),'appeal','wide');
+ }else{
+   dialog('Your objection',reference+writer('reason','Why doesn’t it count?',350,'Quote the words they broke and explain why.')+
+     btn('Send objection','reject','full','','disabled'),'objection','wide');
+ }
+ validateAction();
+ $(appealing?'#appealReason':'#reason').focus();
 }
 function handover(){
  const mine=active();
@@ -627,7 +652,7 @@ function exchange(r){
     (what?'<strong>'+esc(what)+'</strong>':'')+'<p>'+esc(text)+'</p></div></div>');
  };
  const decision=(ok,reason)=>{
-   const words=reason?'Judge · '+(ok?'Accepted':'Rejected'):'Accepted';
+   const words=reason?'Judge · '+(r.solo?(ok?'Accepted':'Rejected'):appealOutcome(ok)):'Accepted';
    if(reason||ok)messages.push('<div class="decision"><strong>'+words+'</strong>'+(reason?'<p>'+esc(reason)+'</p>':'')+'</div>');
  };
  let lastStep=0;
@@ -639,6 +664,7 @@ function exchange(r){
    clause(a.step,r.rounds[a.step-1]?.contract||r.contract);
    bubble('B','',a.move);
    bubble('A','Objection',a.objection);
+   bubble('B','Appeal',a.appealReason);
    decision(a.valid,a.judgment);
  }
  if(r.phase!=='draft'&&r.rounds.length<5){
@@ -647,12 +673,14 @@ function exchange(r){
    if(r.move&&r.move!==r.attempts.at(-1)?.move){
      bubble('B','',r.move);
      bubble('A','Objection',r.objection);
+     bubble('B','Appeal',r.appealReason);
      if(r.verdict)decision(r.verdict.valid,r.verdict.reason);
    }
  }
  if(!messages.length)return '';
  return '<div class="exchange" role="log" aria-label="Game conversation" aria-live="off" tabindex="0">'+messages.join('')+'</div>';
 }
+function appealOutcome(valid){return valid?'Appeal upheld':'Objection upheld'}
 function roundView(){
  const r=state,p=r.phase,my=active(),step=r.rounds.length;
  if(faceDown(r))return handover();
@@ -682,7 +710,7 @@ function roundView(){
  }else if(p==='appeal'){
    out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+
+   out=caption(r.solo?(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.'):appealOutcome(r.verdict.valid))+
     ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the '+teams.B+'…'));
  }
  return out;
@@ -698,14 +726,15 @@ function gameScreen(){
  const who=ended?pos+' / 5':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
  const top='<header class="match-head">'+(ended?icon('flag'):judging||ruling?icon('gavel'):'')+
    '<div class="identity" role="status" aria-live="polite" aria-atomic="true"><strong>'+turn+'</strong><small>'+esc(who)+'</small></div>'+
-   (!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</header>';
+   (!single&&!ended?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</header>';
  const track=(ended?'':matchBrief(r.topic))+exchange(r);
  const result='<div class="ending by-'+r.win+'">'+stars()+'<h2>'+(mySide(r)===r.win?'You win!':r.win==='A'?'The Company wins.':'The '+teams.B+' wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
-   '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
+   '<div class="actions">'+btn('Go home','leave')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
  return top+'<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result:'<div class="play">'+roundView()+'</div>')+'</section>';
 }
 function validateAction(){
- for(const [id,name,min] of [['draft','publish',5],['move','submit',4],['reason','reject',4]]){
+ for(const [id,name] of Object.entries(writingActions)){
+   const min=id==='draft'?5:4;
    const field=$('#'+id),button=$('[data-act="'+name+'"]');
    if(!field||!button)continue;
    const val=field.value.trim();
@@ -713,8 +742,9 @@ function validateAction(){
    const incomplete=blanks(field).length>0;
    const hint=$('[data-act="hint"][aria-controls="'+id+'"]');
    if(hint)hint.hidden=incomplete||field.dataset.hintUsed==='true';
-   button.disabled=val.length<min||!!repeated||incomplete;
-   button.title=incomplete?'Replace the words in brackets.':repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':'';
+   const issue=incomplete?'Replace the words in brackets.':repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':
+     (id==='appealReason'||id==='reason')&&!validArgument(val)?'Give a reason in 4–350 characters.':'';
+   button.disabled=!!issue;button.title=issue;
  }
 }
 function playedKey(){return 'played:'+accountId}
@@ -777,6 +807,7 @@ function showAdvance(previous){
 function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
+ const keepDetails=previous?.gameId&&previous.gameId===state.gameId&&main.querySelector('.case-details')?.open;
  const priorThread=!changed&&main.querySelector('.exchange');
  const keepScroll=priorThread&&priorThread.scrollHeight-priorThread.clientHeight-priorThread.scrollTop>6?priorThread.scrollTop:null;
  const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
@@ -793,6 +824,8 @@ function render(previous){
  document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
+ const details=main.querySelector('.case-details');
+ if(keepDetails&&details)details.open=true;
  const thread=main.querySelector('.exchange');
  if(thread)thread.scrollTop=keepScroll??thread.scrollHeight;
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
@@ -862,7 +895,7 @@ function remember(){
  save(backupKey(accountId),raw,'localStorage');
 }
 function rememberDraft(field){
- if(!state?.gameId||!accountId||!['draft','move','reason'].includes(field?.id))return;
+ if(!state?.gameId||!accountId||!Object.hasOwn(writingActions,field?.id))return;
  const raw=JSON.stringify({owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()});
  save('draft',raw);
  save('writing:'+accountId,raw,'localStorage');
@@ -881,16 +914,14 @@ function clearDraft(owner=accountId,id=state?.gameId){
 }
 function restoreDraft(){
  const d=readDraft();
- if(!d||!active()||!['draft','move','reason'].includes(d.field))return;
- if(d.field==='reason'&&state.phase==='review'){
-    render(state);handle('object',{});
- }
+ if(!d||!active()||!Object.hasOwn(writingActions,d.field))return;
+ if(d.field==='reason'||d.field==='appealReason')disputeDialog(d.field==='appealReason');
  const t=document.getElementById(d.field);
  if(t){t.value=d.text;if(d.hintUsed)t.dataset.hintUsed='true';validateAction()}
 }
 function checkpointNow(){
  if(!state||!accountId||state.phase==='over')return;
- const writing=modal.open?modal.querySelector('#reason'):main.querySelector('textarea');
+ const writing=modal.open?modal.querySelector(mode==='appeal'?'#appealReason':'#reason'):main.querySelector('textarea');
  if(writing)rememberDraft(writing);
  remember();
 }
@@ -970,7 +1001,7 @@ async function act(action,data={}){
  finally{busy=false}
 }
 async function poll(){
- if(polling||!state||busy||recovering||single&&state.phase!=='hunt'&&state.phase!=='appeal')return;
+ if(polling||!state||state.phase==='over'||busy||recovering||single&&state.phase!=='hunt'&&state.phase!=='appeal')return;
  polling=true;const original=token;
  try{
    const reply=await network({action:'state',code,token});
@@ -986,28 +1017,37 @@ function quit(){
  if(globalThis.releaseJudge)globalThis.releaseJudge();else globalThis.cancelJudgePreload?.();
  clearDraft();clearCheckpoint();
  nickname='';
- if(!single&&!isHost()&&state)remoteCall({action:'leave',code,token}).catch(()=>{});
+ if(!single&&!isHost()&&state&&state.phase!=='over')remoteCall({action:'leave',code,token}).catch(()=>{});
  if($('#disconnected'))$('#disconnected').remove();closeModal();controller?.abort();clearTimeout(robotTimer);robotController?.abort();closePeer();progressText='';lastSync='';lastSeenChat=0;state=null;match=null;code='';token=uid();selfId='';single=false;save('host','');save('session','');
  try{history.replaceState({},'',location.pathname)}catch{}
  home();
 }
-async function appeal(solo=false){
- if(!solo&&!await act('contest'))return;
- controller=new AbortController();
- const r=state,turn=r.turn;
+async function appeal(solo=false,text=''){
+ if(!solo&&!await act('contest',{text}))return;
+ if(state?.phase!=='appeal'||state.juror!==selfId)return;
+ const r=state,review=new AbortController();
+ controller=review;
+ const current=()=>controller===review&&!review.signal.aborted&&state?.turn===r.turn&&state.phase==='appeal';
  try{
-   const answer=await judgeAppeal({caseId:r.topic.id,zone:r.topic.zone,role:teams.B,goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),move:r.move,rejection:r.objection,previous:r.rounds.map(x=>x.move)},msg=>{
-     progressText=msg;if($('#progress'))$('#progress').textContent=msg;
-   },controller.signal);
-   if(state?.turn===turn&&state.phase==='appeal')await act('verdict',answer);
+   const answer=await judgeAppeal({caseId:r.topic.id,zone:r.topic.zone,role:teams.B,situation:r.topic.intro,stances:r.topic.stances,
+     goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),
+     move:r.move,rejection:r.objection,appealReason:r.appealReason,previous:r.rounds.map(x=>x.move)},msg=>{
+     if(current()){progressText=msg;if($('#progress'))$('#progress').textContent=msg}
+   },review.signal);
+   if(current())await act('verdict',answer);
  }catch(e){
-   if(state?.turn===turn&&state.phase==='appeal'){await act('cancel',{failed:true});toast(e.message)}
+   if(current()){await act('cancel',{failed:true});toast(e.message)}
  }
 }
 
 function handle(action,b){
- const editor=({publish:'draft',submit:'move',reject:'reason'})[action];
- if(editor&&blanks(document.getElementById(editor)).length)return toast('Replace the words in brackets.');
+ const editor=Object.keys(writingActions).find(id=>writingActions[id]===action);
+ if(editor){
+   const field=document.getElementById(editor);
+   if(!field)return;
+   if(blanks(field).length)return toast('Replace the words in brackets.');
+   if((action==='reject'||action==='judge')&&!validArgument(field.value))return toast('Give a reason in 4–350 characters.');
+ }
  switch(action){
   case 'skipAdvance':endAdvance();break;
   case 'sound':sound=!sound;save('sound',sound?'on':'off','localStorage');head();if(sound)beep();break;
@@ -1053,27 +1093,26 @@ function handle(action,b){
   case 'start':
     if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
     act('start',{id:state.topic.id,replay:state.replay});break;
-  case 'object':
-    dialog('Your objection',matchBrief(state.topic)+quote('Clause',state.contract,'clause')+quote(esc(actor(state.topic,'B'))+'’s argument',state.move,'accent')+writer('reason','Why doesn’t it count?',350,'Quote the words they broke and explain why.','',3)+btn('Send objection','reject','full','','disabled'),'objection','wide');
-    $('#reason').focus();break;
+  case 'object':disputeDialog(false);break;
   case 'kick':act('kick',{id:b.dataset.id});break;
-  case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
+  case 'leave':if(state.phase==='over'||single&&state.phase==='lobby')quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
   case 'quit':quit();break;
   case 'publish':act('publish',{text:$('#draft').value});break;
   case 'submit':act('submit',{text:$('#move').value});break;
-  case 'reject':act('reject',{text:$('#reason').value});break;
-  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move.','judge','Ask for a ruling');break;
-  case 'judge':appeal();break;
+  case 'reject':act('reject',{text:$('#reason').value.trim()});break;
+  case 'appeal':disputeDialog(true);break;
+  case 'judge':appeal(false,$('#appealReason').value.trim());break;
   case 'cancel':act('cancel');break;
   case 'giveup':confirmChoice('Concede the match?','The Company will win.','concede','Concede');break;
   case 'concede':act('giveup');break;
   case 'chat':teamChat();break;
-  case 'accept':case 'retry':case 'continue':case 'reset':act(action);break;
+  case 'reset':if(state?.solo&&(state.phase==='robotError'||state.phase==='reject'))act(action);break;
+  case 'accept':case 'retry':case 'continue':act(action);break;
  }
 }
 document.addEventListener('input',e=>{
  if(e.target.id==='difficulty')previewDifficulty(e.target);
- else if(['draft','move','reason'].includes(e.target.id)){rememberDraft(e.target);validateAction()}
+ else if(Object.hasOwn(writingActions,e.target.id)){rememberDraft(e.target);validateAction()}
  else validateAction();
 });
 // Keep the insertion point and mobile keyboard when a writer opens a hint.

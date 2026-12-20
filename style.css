@@ -656,6 +656,23 @@ body:has(#advance:not([hidden])){overflow:hidden}
 }
 @media(max-height:590px){.exchange{overscroll-behavior-y:auto}}
 
+/* Leave the dispute in view while the players exchange arguments. */
+.match-brief{position:relative}
+.match-brief>h3{padding-right:92px}
+.match-brief .brief-intro{margin-bottom:0}
+.case-details[open]{margin-top:10px}
+.case-details>summary{position:absolute;top:8px;right:26px;display:inline-flex;gap:5px;align-items:center;min-height:40px;padding:0 5px;list-style:none;cursor:pointer;font-weight:800;font-size:14px}
+.case-details>summary::-webkit-details-marker{display:none}
+.case-details>summary .icon{width:16px;height:16px;transition:transform .16s}
+.case-details[open]>summary .icon{transform:rotate(180deg)}
+.match:has(.case-details:not([open])):has(.play .writer) .exchange{max-height:clamp(160px,calc(100svh - 485px),460px)}
+@media(max-width:640px){
+ .case-details>summary{top:3px;right:15px}
+ .match-brief>h3{padding-right:84px}
+}
+@media(max-width:370px){.case-details>summary{right:10px}}
+#modal .case-details>summary{top:4px;right:11px}
+
 
 #pf-profile{
   --pf-ink:#192D45;
@@ -831,7 +848,7 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 .room-banner .btn:focus-visible{outline-color:var(--paper)}
 @media(hover:hover){.room-banner .btn:not(:disabled):hover{background:var(--sky);color:var(--ink);border-color:var(--sky)}}
 .picked-case{text-align:center;font-weight:700;margin:6px 0 10px}
-.difficulty-stage .setup-paper{background:none}
+.difficulty-stage .setup-paper,.brief-stage .setup-paper{background:none}
 .level-ticks{margin-inline:-25px}
 .level-ticks button{width:80px;font-size:18px;font-weight:700}
 .level-ticks button[aria-pressed=true]{font-weight:800}
@@ -913,10 +930,15 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 }
 
 /* All featured cases have the same two direct launch choices. */
-.featured{margin-top:36px}
+.room-banner{margin-bottom:0}
+.solo-choice{display:flex;align-items:center;justify-content:center;gap:11px;margin-top:14px;font-size:16px;font-weight:600}
+.solo-choice .btn{font-size:15px;min-height:38px;background:var(--paper);border:1.5px solid var(--line);padding:6px 17px}
+.solo-choice .btn:hover{border-color:var(--ink)}
+.case-difficulty{position:absolute;top:12px;left:12px;background:var(--paper);border-radius:7px;font-size:13px;font-weight:800;line-height:1.25;padding:5px 9px;pointer-events:none}
+.featured{margin-top:26px}
 .featured h2{margin:0 0 16px 1px;font-size:clamp(34px,3.35vw,44px);font-weight:600;line-height:1.05}
 .case-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 20px}
-.case-card{display:flex;flex-direction:column;background:var(--paper);border-radius:19px;overflow:hidden}
+.case-card{position:relative;display:flex;flex-direction:column;background:var(--paper);border-radius:19px;overflow:hidden}
 .case-card .cover-photo{width:100%;height:auto;aspect-ratio:1.78;flex:none;border-radius:0}
 .case-copy{display:flex;flex:1;flex-direction:column;align-items:stretch;padding:22px}
 .case-copy h3{font-size:clamp(26px,2.45vw,32px);font-weight:600;line-height:1.06;text-wrap:pretty}
@@ -940,7 +962,9 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .case-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px){
- .featured{margin-top:28px}
+ .case-difficulty{top:8px;left:8px;font-size:11.5px;padding:4px 7px}
+ .solo-choice{font-size:15px;margin-top:11px}
+ .featured{margin-top:21px}
  .featured h2{margin:0 0 13px 3px;font-size:31px}
  .case-grid{gap:14px 12px}
  .case-card{border-radius:15px}
@@ -998,4 +1022,20 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .role-stage .roster .member>.icon{width:14px}
  .role-stage .roster .kick .icon{width:16px}
  .role-stage .brief-intro{font-size:15px}
+}
+
+/* The preview gives the shared facts. Each side speaks on the role screen. */
+.brief-stage .brief-reveal{justify-content:center;gap:26px}
+.brief-stage .illustrated-title{gap:26px}
+.brief-stage .brief-art{width:34%;aspect-ratio:1.2}
+.brief-stage .brief-intro{font-size:19px;line-height:1.45;margin-top:12px}
+.role-stance{display:block;margin-top:9px;font:400 16px/1.38 var(--sans);text-wrap:pretty;overflow-wrap:anywhere}
+.role-stage .role-aim{font-weight:700}
+@media(max-width:760px){
+ .role-stance{font-size:14px;line-height:1.36}
+ .panel.brief-stage .setup-content{padding-inline:4px}
+ .brief-stage .brief-reveal{gap:18px}
+ .brief-stage .illustrated-title{flex-direction:column;align-items:stretch;gap:15px}
+ .brief-stage .brief-art{width:100%;aspect-ratio:2.4;max-height:190px}
+ .brief-stage .brief-intro{font-size:17px;margin-top:7px}
 }
