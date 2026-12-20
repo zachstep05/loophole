@@ -216,9 +216,9 @@ body:has(dialog[open]){overflow:hidden}
 .quote,.ruling{padding:14px 18px 16px;border-radius:13px;background:var(--sky);margin:14px 0}
 .quote strong{font-size:14px}
 .quote p{font-size:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:3px}
-.quote.clause{background:var(--ink);color:var(--paper)}
+.quote.clause{background:var(--company);color:var(--paper)}
 .quote.clause strong{color:inherit}
-.quote.accent{background:#ffefbf}
+.quote.accent{background:var(--client);color:var(--ink)}
 .objection,.ruling.no{background:var(--pink)}
 .ruling.yes{background:var(--mint)}
 .wait{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;margin:22px 0 8px}
@@ -657,9 +657,9 @@ body:has(#advance:not([hidden])){overflow:hidden}
 .match-rule,.match-brief .match-rule{font-size:13px;line-height:1.4;margin-top:9px}
 .match-rule span{font-weight:700;white-space:nowrap;margin-right:4px}
 .match>.match-brief{margin-bottom:15px}
-.match .btn:not(.quiet,.positive,.ending .btn){background:var(--ink);border-color:var(--ink)}
+.match .btn:not(:disabled,.quiet,.positive,.ending .btn){background:var(--ink);border-color:var(--ink)}
 .writer .between{gap:8px;align-items:center}
-.writer .hint-toggle{min-width:110px;padding-block:6px;font-size:14px}
+.writer .hint-toggle{flex:none;min-width:120px;padding-block:6px;font-size:14px}
 .writer .hint-toggle:hover{background:#dce8ee}
 .writer .hint-toggle .icon{width:16px}
 .match .play .foot,.match .play .actions{margin-top:12px}
@@ -709,7 +709,7 @@ body:has(#advance:not([hidden])){overflow:hidden}
  .match .play .turn h2{font-size:25px}
  .play .turn .clock{font-size:15px}
  .hint-toggle{min-height:39px}
- .writer .hint-toggle{min-width:100px}
+ .writer .hint-toggle{min-width:114px;padding-inline:7px}
  .shared-brief .positions{gap:15px}
 }
 @media(max-height:590px){.exchange{overscroll-behavior-y:auto}}
