@@ -302,38 +302,11 @@ function openProfile() {
 }
 
 
-const argumentRoutes={
- Wording:['What exactly does the clause cover?', 'The clause only mentions …', 'The rule says “[exact words]”. I can still [your move].'],
- Disclosure:['When did you first hear about that condition?', 'I was told … only after …', 'I first saw [condition] after [event], so [why the timing matters].'],
- Evidence:['What can you prove that changes the outcome?', 'My evidence shows …', 'I can show [fact]. That matters because [effect on the rule].'],
- Exceptions:['Who or what falls outside the rule?', 'This is different because …', 'This applies to [group or situation]. My case is different because [exception].'],
- Interpretation:['Which word could mean two different things?', 'I understood the words … to mean …', 'I read “[term]” as [another meaning]. That lets me [your move].']
-};
-function routeQuestion(room,key){
- if(!key)return 'Pick an angle or make your own argument.';
- if(room.topic.id==='C-L05-16')return {
-   Wording:'What exactly counts towards the 10 kg limit?',
-   Disclosure:'Where was the €20 charge shown before payment?',
-   Evidence:'What could prove the weight or the fare you agreed to?',
-   Exceptions:'Which items might travel outside the checked bag?',
-   Interpretation:'What could “ski bag included” mean to a passenger?'
- }[key];
- if(room.topic.id==='C-N-FR-02')return {
-   Wording:'Who has to collect each pastry?',
-   Disclosure:'When did the hotel explain the takeaway limit?',
-   Evidence:'What does the breakfast booking prove?',
-   Exceptions:'Is every way of collecting breakfast covered?',
-   Interpretation:'Does “per guest” describe the portion or the person collecting it?'
- }[key];
- return argumentRoutes[key][0];
-}
-function routePlaceholder(key){
- return argumentRoutes[key]?.[1]||'I can still … because your rule only says …';
-}
+const citedHint='The clause says “[exact words]”. This evidence shows [what changes].';
 // Drafts are editable, and bracketed prompts cannot be submitted as moves.
 function writingHint(room,id) {
  const n=room.rounds.length?1+(room.rounds.length-1)%4:0;
- if(id==='move'&&typeof currentRoute==='function'&&currentRoute())return argumentRoutes[currentRoute()][2];
+ if(id==='move'&&typeof selectedExhibit==='function'&&selectedExhibit())return citedHint;
  if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
  if(id==='appealReason')return 'I disagree because [why the objection misses your point].';
  if(!n&&room.topic?.id==='C-L05-16'&&id==='draft')return 'The €20 fee applies when [what counts as overweight] and [how we show the fee].';
@@ -357,7 +330,7 @@ function writingHint(room,id) {
 }
 function blanks(field){
  if(!field?.value?.includes('['))return [];
- const prompts=field.id==='move'?[...Object.values(argumentRoutes).map(a=>a[2]),
+ const prompts=field.id==='move'?[citedHint,
  'I can [your move] because the clause only says “[exact words]”.',
  'I still meet [requirement] by [new approach].',
  'I read “[term]” to mean [another meaning], so I can [your move].',
@@ -458,7 +431,7 @@ function home(){
  if(!authReady||!accountData?.nickname){authPage();return}
  document.body.className='home';head();
  main.innerHTML=feedPage();
- if(shelf.scroll)window.scrollTo(0,shelf.scroll);
+ window.scrollTo(0,shelf.scroll||0);
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -481,12 +454,6 @@ function actor(t,side){return party(t,side)||teams[side]}
 function roleHeading(t,side,{mine=false}={}){
  const role=side==='A'?'Company':challengerName(t);
  return '<strong class="actor-name">'+esc(actor(t,side))+'</strong><span class="role-label">'+role+(mine?' (you)':'')+'</span>';
-}
-function positions(t,selected){
- if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
- return '<div class="positions">'+['A','B'].map(side=>
-  '<div class="position side-'+side+'">'+roleHeading(t,side,{mine:side===selected})+'<p>'+esc(argumentFor(t,side))+'</p></div>'
- ).join('')+'</div>';
 }
 function roleInfo(side){
  const t=state.topic;
@@ -633,15 +600,14 @@ function clock(){
 function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
-function pastEvidence(){
- if(!state||mySide(state)!=='B')return '';
- const cards=evidenceFor(state);
- return cards.length?'<div class="past-evidence"><strong>Your evidence</strong><ul>'+cards.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
-}
 function matchBrief(t){
- return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+briefIntro(t)+
-  '<details class="case-details"><summary>Details'+icon('down')+'</summary>'+positions(t,mySide(state))+
-  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+pastEvidence()+'</details></aside>';
+ const aim=state&&mySide(state)==='A'?t.brief:t.aim;
+ return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+
+  (aim?'<p class="match-goal">'+esc(aim)+'</p>':'')+
+  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</aside>';
+}
+function citation(fact){
+ return fact?'<div class="citation"><strong>Cited evidence</strong>'+esc(fact)+'</div>':'';
 }
 const writingActions={draft:'publish',move:'submit',reason:'reject',appealReason:'judge'};
 function writer(id,label,limit,placeholder,value='',rows=3){
@@ -654,37 +620,36 @@ function writer(id,label,limit,placeholder,value='',rows=3){
 }
 function disputeDialog(appealing){
  const r=state;
- if(!r||r.solo||!active()||r.phase!==(appealing?'reject':'review'))return;
+ if(!r||r.solo&&appealing||!active()||r.phase!==(appealing?'reject':'review'))return;
  const reference=matchBrief(r.topic)+quote(r.clauses.length>1?'Current clauses':'Clause 1',r.contract,'clause')+
-   quote(appealing?'Your argument':esc(actor(r.topic,'B'))+'’s argument',r.move,'accent');
+   quote(appealing?'Your argument':esc(actor(r.topic,'B'))+'’s argument',r.move,'accent')+citation(r.exhibit);
  if(appealing){
    dialog('Your appeal',reference+quote('Company objection',r.objection,'clause')+
      writer('appealReason','Why should your argument count?',350,'Answer the objection using the exact words of the clause.',r.appealReason||'')+
      btn('Send to judge','judge','full','gavel','disabled'),'appeal','wide');
  }else{
    dialog('Your objection',reference+writer('reason','Why doesn’t it count?',350,'Quote the words they broke and explain why.')+
-     btn('Send objection','reject','full','','disabled'),'objection','wide');
+     btn(r.solo?'Send to judge':'Send objection','reject','full','','disabled'),'objection','wide');
  }
  validateAction();
  $(appealing?'#appealReason':'#reason').focus();
 }
 function handover(){
  const mine=active();
- return '<section class="handover">'+icon('letter')+'<h2>'+(mine?'The clause is ready.':'Clause sent.')+'</h2>'+
- (mine?'<p>Open the clause and your private evidence to start the clock.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
+ return '<section class="handover">'+icon('letter')+'<h2>'+(mine?'The clause is ready.':state.rounds.length?'Clause sent.':'Clause 1 is ready.')+'</h2>'+
+ (mine?'<p>Reveal the clause and your evidence to start the clock.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
 }
 function faceDown(r){return r.phase==='sealed'}
 // Only public, revealed turns belong in the exchange. No team notes or drafts.
 function exchange(r){
- if(faceDown(r))return '';
  const mine=mySide(r);
  const messages=[];
- const bubble=(side,what,text)=>{
+ const bubble=(side,what,text,exhibit)=>{
    if(!text)return;
    const own=side===mine;
    const align=own||(!mine&&side==='B')?' outgoing':'';
    messages.push('<div class="turn-message by-'+side+align+'"><span class="sender">'+esc(actor(r.topic,side))+'</span><div class="bubble">'+
-    (what?'<strong>'+esc(what)+'</strong>':'')+'<p>'+esc(text)+'</p></div></div>');
+    (what?'<strong>'+esc(what)+'</strong>':'')+citation(exhibit)+'<p>'+esc(text)+'</p></div></div>');
  };
  const decision=(ok,reason,outcome)=>{
    const words=outcome||(reason?'Judge · '+(r.solo?(ok?'Accepted':'Rejected'):appealOutcome(ok)):'Accepted');
@@ -696,7 +661,7 @@ function exchange(r){
    lastStep=n;
    const i=snapshot.clauseIndex||0,terms=snapshot.clauses||[snapshot.contract];
    const revised=!snapshot.kept&&n>1&&i<(r.rounds[n-2]?.clauses?.length||1);
-   const completed=r.phase==='draft'||r.phase==='over'&&r.contract===r.rounds.at(-1)?.contract;
+   const completed=faceDown(r)||r.phase==='draft'||r.phase==='over'&&r.contract===r.rounds.at(-1)?.contract;
    const current=n===r.rounds.length+(completed?0:1);
    if(current&&terms.length>1){
      const list=terms.map((c,j)=>'<li'+(j===i&&!snapshot.kept?' class="changed"':'')+'>'+esc(c)+(i===j&&!snapshot.kept?'<b>'+(revised?'Revised':'New')+'</b>':'')+'</li>').join('');
@@ -705,23 +670,23 @@ function exchange(r){
  };
  for(const a of r.attempts){
    clause(a.step,r.rounds[a.step-1]||r);
-   bubble('B','',a.move);
+   bubble('B','',a.move,a.exhibit);
    bubble('A','Objection',a.objection);
    bubble('B','Appeal',a.appealReason);
    decision(a.valid,a.judgment,a.outcome);
  }
- if(r.phase!=='draft'){
+ if(!faceDown(r)&&r.phase!=='draft'){
    const n=r.rounds.length+1;
    if(r.phase!=='over'||r.contract!==r.rounds.at(-1)?.contract)clause(n,r);
-   if(r.move&&r.move!==r.attempts.at(-1)?.move){
-     bubble('B','',r.move);
+   if(r.move&&(r.phase!=='over'||r.move!==r.attempts.at(-1)?.move||r.exhibit&&r.exhibit!==r.attempts.at(-1)?.exhibit)){
+     bubble('B','',r.move,r.exhibit);
      bubble('A','Objection',r.objection);
      bubble('B','Appeal',r.appealReason);
      if(r.verdict)decision(r.verdict.valid,r.verdict.reason);
    }
  }
  if(!messages.length)return '';
- return '<div class="exchange" role="log" aria-label="Game conversation" aria-live="off" tabindex="0">'+messages.join('')+'</div>';
+ return '<div class="exchange" role="log" aria-label="Game conversation" aria-live="off">'+messages.join('')+'</div>';
 }
 // Drafts for each possible edit stay on this device until one is sent.
 function draftIndex(saved=readDraft()){
@@ -753,26 +718,44 @@ function targetClause(i){
  validateAction();
  $('#draft')?.focus({preventScroll:true});
 }
-// Guidance is private, optional and never becomes part of the submitted argument.
-function currentRoute(){
- const key=readDraft()?.route;
- return Object.hasOwn(argumentRoutes,key)?key:'';
+// One optional citation travels with the reply. Everything else stays in the private hand.
+function selectedExhibit(){
+ const saved=readDraft();
+ return saved?.field==='move'&&saved.exhibit&&evidenceFor(state).includes(saved.exhibit)?saved.exhibit:'';
 }
-function guidance(r){
- const selected=currentRoute();
- const fact=r.evidence?'<aside class="exhibit"><strong>Your evidence</strong> '+esc(r.evidence)+'</aside>':'';
- const buttons=Object.keys(argumentRoutes).map(name=>'<button type="button" data-act="route" data-route="'+name+'" aria-pressed="'+(name===selected)+'" aria-controls="route-question">'+name+'</button>').join('');
- return fact+'<div class="routes" role="group" aria-label="Ways to challenge">'+buttons+'</div><p id="route-question" aria-live="polite">'+esc(routeQuestion(r,selected))+'</p>';
+function challengePlaceholder(){
+ return selectedExhibit()?'How does this fact change what the clause allows?':'I can still … because the clause only says …';
 }
-function chooseRoute(key){
+function evidenceChoices(r){
+ const cards=evidenceFor(r);
+ if(!cards.length)return '';
+ const selected=selectedExhibit(),index=selected?cards.indexOf(selected):cards.length-1;
+ const row=i=>{
+   const cited=cards[i]===selected;
+   return '<div class="evidence-line"><span>'+esc(cards[i])+'</span>'+
+    '<button type="button" data-act="cite" data-index="'+i+'" aria-pressed="'+cited+'">'+(cited?'Remove':'Cite')+'</button></div>';
+ };
+ const others=cards.map((_,i)=>i===index?'':'<li>'+row(i)+'</li>').reverse().join('');
+ return '<div class="exhibit'+(selected?' selected':'')+'"><strong>'+(selected?'Shared on submit':'Your evidence')+'</strong>'+row(index)+
+   (others?'<details class="earlier-evidence"><summary>'+(index===cards.length-1?'Earlier evidence':'Other evidence')+' ('+(cards.length-1)+')'+icon('down')+'</summary><ul>'+others+'</ul></details>':'')+'</div>';
+}
+function chooseExhibit(index){
  const field=$('#move');
- if(!field||state?.phase!=='hunt'||!active()||!Object.hasOwn(argumentRoutes,key))return;
- const choice=currentRoute()===key?'':key;
- field.dataset.route=choice;
- rememberDraft(field);
- for(const button of main.querySelectorAll('[data-act="route"]'))button.setAttribute('aria-pressed',String(button.dataset.route===choice));
- $('#route-question').textContent=routeQuestion(state,choice);
- field.placeholder=routePlaceholder(choice);
+ if(!field||busy||state?.phase!=='hunt'||!active()||!Number.isInteger(index))return;
+ const fact=evidenceFor(state)[index];
+ if(!fact)return;
+ const selected=fact===selectedExhibit()?'':fact;
+ rememberDraft(field,selected);
+ const panel=$('#evidence');
+ if(panel){
+   const old=panel.getBoundingClientRect?.();
+   panel.innerHTML=evidenceChoices(state);
+   const next=panel.getBoundingClientRect?.();
+   if(old&&next&&old.top<0&&old.height>next.height)panel.scrollIntoView({block:'center'});
+   if(document.activeElement!==field)panel.querySelector('button')?.focus({preventScroll:true});
+ }
+ field.placeholder=challengePlaceholder();
+ validateAction();
 }
 function scoreLine(r){
  const points=r.score||{A:0,B:r.rounds.length};
@@ -795,7 +778,7 @@ function roundView(){
    if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
-   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+guidance(r)+writer('move','Your argument',400,routePlaceholder(currentRoute()),retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Pass round</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
+   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+'<aside id="evidence">'+evidenceChoices(r)+'</aside>'+writer('move','Your argument',400,challengePlaceholder(),retryMove)+'<p id="move-advice" class="clause-advice" role="status" hidden></p><div class="foot"><button data-act="giveup" class="textbtn">Pass round</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
  }else if(p==='robotError'){
    out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  }else if(p==='review'){
@@ -807,7 +790,7 @@ function roundView(){
    if(!my)return pending('The '+teams.B+' can accept or appeal…');
    out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept objection','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
-   out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
+   out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(!r.solo&&(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000)?btn('Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
    const winner=r.verdict.valid?'B':'A',finish=(r.score?.[winner]??(winner==='B'?step:0))===pointsToWin-1;
    out=caption(r.solo?(r.verdict.valid?'That counts.':'The clause holds.'):appealOutcome(r.verdict.valid))+
@@ -838,7 +821,12 @@ function validateAction(){
    const field=$('#'+id),button=$('[data-act="'+name+'"]');
    if(!field||!button)continue;
    const val=field.value.trim();
-   const repeated=id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
+   const argumentProblem=id==='move'&&val.length>=4&&state?.phase==='hunt'?argumentIssue(state,val,selectedExhibit()):'';
+   const advice=id==='move'&&$('#move-advice');
+   if(advice){
+     advice.hidden=!argumentProblem;
+     advice.textContent=argumentProblem;
+   }
    const counter=id==='draft'&&$('#word-count');
    if(counter){
      const count=clauseWords(val);
@@ -854,7 +842,7 @@ function validateAction(){
    const incomplete=blanks(field).length>0;
    const hint=$('[data-act="hint"][aria-controls="'+id+'"]');
    if(hint)hint.hidden=incomplete||field.dataset.hintUsed==='true';
-   const issue=incomplete?'Replace the words in brackets.':repeated?'That exact move has already been tried.':problem?problem:val.length<min?'Use at least '+min+' characters.':
+   const issue=incomplete?'Replace the words in brackets.':argumentProblem||problem?argumentProblem||problem:val.length<min?'Use at least '+min+' characters.':
      (id==='appealReason'||id==='reason')&&!validArgument(val)?'Give a reason in 4–350 characters.':'';
    button.disabled=!!issue;button.title=issue;
  }
@@ -920,9 +908,12 @@ function showAdvance(previous){
 function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
- const keepDetails=previous?.gameId&&previous.gameId===state.gameId&&main.querySelector('.case-details')?.open;
- const priorThread=!changed&&main.querySelector('.exchange');
- const keepScroll=priorThread&&priorThread.scrollHeight-priorThread.clientHeight-priorThread.scrollTop>6?priorThread.scrollTop:null;
+ const keepOpen=!changed&&main.querySelector('.earlier-evidence')?.open;
+ // Follow new turns unless the player has scrolled up to read older messages.
+ const sameGame=!!previous?.gameId&&previous.gameId===state.gameId;
+ const page=document.scrollingElement;
+ const priorY=window.scrollY||0;
+ const reading=sameGame&&main.querySelector('.exchange')&&page&&page.scrollHeight-window.innerHeight-priorY>100;
  const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
@@ -930,17 +921,14 @@ function render(previous){
    if(previous)clearDraft(accountId,previous.gameId);
    if(previous?.gameId!==state.gameId||!previous)rememberBrief();
    if(modal.open)closeModal();
-   window.scrollTo(0,0);
+   if(state.phase==='lobby')window.scrollTo(0,0);
    if(state.phase==='over'){if(previous)beep('win');recordResult(state)}
    if(state.phase!=='appeal'){controller?.abort();controller=null;progressText=''}
  }
  document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
- const details=main.querySelector('.case-details');
- if(keepDetails&&details)details.open=true;
- const thread=main.querySelector('.exchange');
- if(thread)thread.scrollTop=keepScroll??thread.scrollHeight;
+ if(keepOpen){const older=main.querySelector('.earlier-evidence');if(older)older.open=true}
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
  if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
  if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
@@ -949,9 +937,16 @@ function render(previous){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
  tick();validateAction();
+ if(state.phase!=='lobby'&&page){
+   const height=main.querySelector('.match-head')?.offsetHeight;
+   if(height)main.style.setProperty('--turn-height',height+'px');
+   if(changed&&(!reading||state.phase==='over')){
+     window.scrollTo(0,main.querySelector('.exchange')?page.scrollHeight:0);
+   }else if(Math.abs((window.scrollY||0)-priorY)>1)window.scrollTo(0,priorY);
+ }
  if(changed){
    const boot=!previous||(state.phase==='lobby'&&previous.phase!=='lobby');
-   const started=previous?.phase==='lobby'&&state.phase==='draft';
+   const started=previous?.phase==='lobby'&&state.phase!=='lobby';
    if(!recovering&&(globalThis.compactJudge?started:boot))globalThis.preloadJudge?.();
    if(!showAdvance(previous)&&!(recovering&&state.phase==='appeal'))driveSolo();
  }
@@ -1007,10 +1002,10 @@ function remember(){
  save('session',raw);
  save(backupKey(accountId),raw,'localStorage');
 }
-function rememberDraft(field){
+function rememberDraft(field,exhibit){
  if(!state?.gameId||!accountId||!Object.hasOwn(writingActions,field?.id))return;
  const data={owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()};
- if(field.id==='move')data.route=field.dataset.route??currentRoute();
+ if(field.id==='move')data.exhibit=exhibit??selectedExhibit();
  if(field.id==='draft'){
    const last=readDraft();
    data.clauseIndex=draftIndex(last);
@@ -1158,9 +1153,11 @@ async function appeal(solo=false,text=''){
  controller=review;
  const current=()=>controller===review&&!review.signal.aborted&&state?.turn===r.turn&&state.phase==='appeal';
  try{
+   const wins=r.rounds.filter(x=>x.winner!=='A');
    const answer=await judgeAppeal({caseId:r.topic.id,zone:r.topic.zone,role:teams.B,situation:r.topic.intro,stances:r.topic.stances,
      goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),clauses:r.clauses,
-     move:r.move,rejection:r.objection,appealReason:r.appealReason,facts:evidenceFor(r.solo==='A'?match:r),previous:r.rounds.filter(x=>x.winner!=='A').map(x=>x.move)},msg=>{
+     move:r.move,rejection:r.objection,appealReason:r.appealReason,facts:evidenceFor(r.solo==='A'?match:r),...(r.exhibit?{exhibit:r.exhibit}:{}),
+     previous:wins.map(x=>x.move),previousExhibits:wins.map(x=>x.exhibit||'')},msg=>{
      if(current()){progressText=msg;if($('#progress'))$('#progress').textContent=msg}
    },review.signal);
    if(current())await act('verdict',answer);
@@ -1207,7 +1204,7 @@ function handle(action,b){
   case 'back':act('back');break;
   case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
   case 'reveal':act('reveal');break;
-  case 'route':chooseRoute(b.dataset.route);break;
+  case 'cite':chooseExhibit(Number(b.dataset.index));break;
   case 'hint':useHint(b);break;
   case 'pin':chooseRegion(b.dataset.id);break;
   case 'soloJudge':act('contest');break;
@@ -1229,7 +1226,11 @@ function handle(action,b){
   case 'quit':quit();break;
   case 'targetClause':targetClause(Number(b.dataset.index));break;
   case 'publish':act('publish',{text:$('#draft').value,clauseIndex:draftIndex()});break;
-  case 'submit':act('submit',{text:$('#move').value});break;
+  case 'submit':{
+    const text=$('#move').value,exhibit=selectedExhibit(),problem=argumentIssue(state,text,exhibit);
+    if(problem){validateAction();return}
+    act('submit',{text,...(exhibit?{exhibit}:{})});break;
+  }
   case 'reject':act('reject',{text:$('#reason').value.trim()});break;
   case 'appeal':disputeDialog(true);break;
   case 'judge':appeal(false,$('#appealReason').value.trim());break;
@@ -1249,7 +1250,7 @@ document.addEventListener('input',e=>{
 // Keep the insertion point and mobile keyboard when a writer opens a hint.
 document.addEventListener('pointerdown',e=>{
  if(document.documentElement)document.documentElement.classList.add('pointer-input');
- if(e.target.closest('.hint-toggle')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
+ if(e.target.closest('.hint-toggle,[data-act="cite"]')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
  if(e.target.id==='difficulty'&&e.buttons===1)e.target.closest('.level-control').classList.add('sliding');

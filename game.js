@@ -106,6 +106,23 @@ function contractWords(clauses){
 const pointsToWin=5,clauseLimit=35;
 function clauseWords(s){return s.trim().split(/\s+/).filter(Boolean).length}
 function evidenceFor(r){return [...r.rounds.map(x=>x.evidence),r.evidence].filter(Boolean)}
+// A citation is one dealt fact. It is separate from the player's reasoning.
+function argumentIssue(r,move,exhibit=''){
+ const held=evidenceFor(r);
+ if(typeof exhibit!=='string'||exhibit&&!held.includes(exhibit))return 'Choose one fact from your evidence.';
+ const key=normal(move);
+ if(!key)return 'Explain how your move works.';
+ if(r.attempts.some(p=>normal(p.move)===key&&(!exhibit||p.exhibit===exhibit)))return 'That move was already tried. What changes this time?';
+ const bare=key.replace(/^(?:(?:your|my|the|this) )?(?:private )?(?:new )?(?:evidence|fact|exhibit|card|proof)(?: (?:shows|says|states|reads|is))?(?: that)? /,'');
+ for(const card of held){
+   const fact=normal(card);
+   const extra=bare.replace(fact,'').trim();
+   if(bare===fact||extra!==bare&&/^(?:so|therefore|because|i win|i should win|this proves it|that s why|i agree|please|so i win|obviously)$/.test(extra))
+     return 'That’s the evidence. Explain how it changes what the clause allows.';
+ }
+ if(r.clauses.some(c=>normal(c)===key))return 'You’ve quoted the clause. What does it let you do?';
+ return '';
+}
 function dealEvidence(r){
  const used=new Set(evidenceFor(r));
  const deck=evidenceDeck[r.topic.id]?.filter(x=>!used.has(x));
@@ -156,7 +173,7 @@ function dispatch(q){
     check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],score:{A:0,B:0},kept:false,evidence:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],score:{A:0,B:0},kept:false,evidence:'',exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
     if(pickLocation)openFeaturedMap(match,q.caseId);
     else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
     if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
@@ -241,10 +258,10 @@ function dispatch(q){
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
   function award(winner,outcome=''){
-    const record={winner,evidence:r.evidence,kept:!!r.kept,contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||'',outcome};
+    const record={winner,evidence:r.evidence,exhibit:r.exhibit,kept:!!r.kept,contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||'',outcome};
     r.rounds.push(record);
-    r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:winner==='B',judgment:r.verdict?.reason,outcome});
-    r.evidence='';r.score[winner]++;
+    r.attempts.push({step:r.rounds.length,move:r.move,exhibit:r.exhibit,objection:r.objection,appealReason:r.appealReason,valid:winner==='B',judgment:r.verdict?.reason,outcome});
+    r.evidence='';r.exhibit='';r.score[winner]++;
     if(r.score[winner]>=pointsToWin)end(winner,(winner==='A'?'The Company':'The '+challengerName(r.topic))+' reached five points.');
     else transition('draft');
   }
@@ -270,7 +287,7 @@ function dispatch(q){
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
       else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
-      Object.assign(r,{rounds:[],score:{A:0,B:0},kept:false,evidence:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
+      Object.assign(r,{rounds:[],score:{A:0,B:0},kept:false,evidence:'',exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
@@ -337,8 +354,13 @@ function dispatch(q){
           check(['A','B'].every(t=>r.players.some(p=>p.team===t&&active(p))),'You need a player on each team.');
           check(!q.id||q.id===r.topic.id,'The case changed. Check the new brief and try again.');
           if(briefCounts(r).has(r.topic.id))check(q.replay===true&&q.id===r.topic.id,'This case has been played. Choose another or confirm a replay.');
+          // The host seals the case author's opening, never text supplied by a client.
+          const opening=tactics[selected.id]?.[0];
+          check(opening&&clauseWords(opening)<=clauseLimit,'This case has no opening clause.');
           markBriefPlayed(r);
-          r.gameId=uid();transition('draft');
+          Object.assign(r,{gameId:uid(),clauses:[opening],clauseIndex:0,contract:opening,kept:false,
+            move:'',objection:'',appealReason:'',exhibit:'',evidence:'',verdict:null,left:r.seconds*1000});
+          transition('sealed');
         }else throw Error('Return to the lobby to set up your game.');
       }
     }else{
@@ -351,14 +373,16 @@ function dispatch(q){
           const issue=clauseIssue(r,index,c);check(!issue,issue);
           r.clauses[index]=c;r.clauseIndex=index;r.contract=contractWords(r.clauses);
         }
-        r.kept=a==='keep';r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
+        r.kept=a==='keep';r.exhibit='';r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
       }else if(a==='reveal'&&r.phase==='sealed'){
         dealEvidence(r);
         transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
         const move=entry(q.text,400,4);
-        check(!r.attempts.some(p=>normal(p.move)===normal(move)),'That move was already tried. Find a different one.');
-        r.move=move;r.left=r.until-now;r.appealReason='';r.aiError='';if(r.solo){r.juror=me.id;r.askedAt=now;transition('appeal')}else transition('review');
+        const exhibit=q.exhibit===undefined?'':q.exhibit;
+        const issue=exhibit===null?'Choose a fact from your evidence.':argumentIssue(r,move,exhibit);check(!issue,issue);
+        r.exhibit=exhibit;
+        r.move=move;r.left=r.until-now;r.appealReason='';r.aiError='';if(r.solo==='B'){r.juror=me.id;r.askedAt=now;transition('appeal')}else transition('review');
       }else if(a==='robotFailed'&&r.solo==='A'&&r.phase==='hunt'){
         r.left=r.until-now;transition('robotError');
       }else if(a==='robotRetry'&&r.solo==='A'&&r.phase==='robotError'){
@@ -367,7 +391,10 @@ function dispatch(q){
       else if(a==='accept'&&r.phase==='review')award('B');
       else if(a==='reject'&&r.phase==='review'){
         check(validArgument(q.text),'Explain your objection in 4–350 characters.');
-        r.objection=q.text.trim();transition('reject');
+        r.objection=q.text.trim();
+        if(r.solo==='A'){
+          r.juror=me.id;r.askedAt=now;r.aiError='';transition('appeal');
+        }else transition('reject');
       }
       else if(a==='retry'&&r.phase==='reject'&&!r.solo)award('A','Objection accepted.');
       else if(a==='contest'&&r.phase==='reject'){

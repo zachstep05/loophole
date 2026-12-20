@@ -768,6 +768,251 @@ const evidenceDeck={
 "C-L02-11":["The volunteer gave the shopper a large bag from the flour counter.","The bakery sells standard loaves in two different weights.","The two loaves fit side by side with the top folded shut.","The free table includes pre-sliced bread and intact loaves.","A friend at the picnic has an unused collection ticket.","The bakery’s scales print the combined weight of bread and packaging.","The counter sign says “one bag each” without a weight.","A delivery tray holds bread set aside for collection after closing.","The giveaway stamp goes on the bag rather than the shopper’s ticket."]
 };
 
+// Reserve arguments for rounds seven through nine.
+const lateMoves={
+"N-NZ-03":["I lend the ticket for the performance for $50 and ask for the stub back afterwards. There’s no sale.", "I sell for $40, then accept the fan’s voluntary $10 tip. I never charged them that extra money.", "I sell for $40 and keep a share of any profit on a later resale. Today’s cash price stays within the limit."],
+"C-N-NZ-04":["I check the payment date on transactions still pending at midnight. Only payments clearing on Saturday occupy the twenty places.", "I show that one person ahead was waiting to exchange equipment. An exchange involves no payment.", "I claim my confirmed discount on a kayak ordered from the supplier. The first twenty get priority only on existing stock."],
+"N-HK-02":["I paid for both pairs at the box office. Getting confirmation emails doesn’t turn counter sales into online orders.", "I ordered two tickets on my own account and managed the second purchase for my friend using their account. Each fan buys two.", "I point out that my second pair came from another fan’s private sale at the venue. Only the first order was online."],
+"C-N-FR-05":["I have the waiter correct our itemised bill to show my friend’s missing lunch deal before counting free glasses.", "I ask for a single 400 ml glass to replace the two refills. The clause puts no size limit on one glass.", "I ask the waiter to mark one glass free against each diner’s lunch on the itemised bill. Sharing a table changes neither purchase."],
+"N-ZA-04":["I enter my name and my sister’s jointly on her entry alongside my own. Each number still appears just once.", "I ask for all four tickets to go into one entry with four chances. The rule limits entries, not their weight.", "I submit extra entries in person between matches. The phone limit applies only on match days."],
+"C-L12-17":["I emboss my initials into a white paper envelope so the raised lettering catches the light, then sign the back.", "I use glossy white paper folded into a perfectly square envelope and write my name on the reverse.", "I address my white envelope in mirror writing, leaving my name clearly legible on the back."],
+"N-SG-01":["I exchange each breakfast receipt for a coffee at a different point this morning. The offer sets no daily total.", "I ask the cashier to combine all three receipt entitlements into one collection order for the office.", "I exchange each breakfast voucher for its coffee. A voucher redemption is separate from claiming a drink against a breakfast receipt."],
+"N-IN-07":["I make two complaints in one call, one about cancellation and one about replacement costs. A call isn’t the unit of payment.", "I request two credits under separate complaints about the same pickup, one as the person who booked and one as the passenger.", "I claim another ₹100 for my complaint about being refused a second credit. That dispute arose after the cancelled pickup."],
+"C-L07-11":["I buy mine on Saturday. My sister reserves hers that afternoon and hands over her voucher when she collects it on Monday.", "I redeem my voucher in the morning and my sister sends a friend to redeem hers. Each shopper uses one.", "I buy one adult coat sold with a detachable wearable raincoat for $1. My sister wears the raincoat and I keep the inner coat."],
+"C-N-PH-01":["I show twelve buns my friend bought from this bakery as a present. The person showing the box needn’t have paid.", "I put twelve leftover buns from this bakery into one box. Nothing requires a single transaction or the original packaging.", "I show the baker a mixed box of sweet and savoury buns from the display. The rule doesn’t require ownership."],
+"C-L02-11":["I ask the volunteer to slice both loaves and interleave the slices in my single paper bag.", "I collect one loaf in the paper bag, then carry the second loose until I pack my picnic at home.", "I ask the volunteer to pack both loaves for me. The limit applies to bags filled by shoppers themselves."],
+"L02-11":["I finish the loaves on a spare shelf while the pastries bake. The shop oven still mainly cooks pastries.", "I finish the loaves with the heat left in the shop oven after switching it off following the pastry run.", "I finish baking in the shop’s kitchen using a covered pan on the hob. The bonus never specifies an oven."],
+"L02-12":["I use the maker’s published launch price for this model. Its list price has since fallen, but there’s no stated reference date.", "I use the published list price including a service plan, give buyers that plan too and retain the workshop income.", "I use the maker’s published recommended price before its dealer rebate. Half that price is close to my regular discounted price."],
+"L02-13":["I use a magnifying glass to read faint numbers on the original. Nothing specifies that they must be legible unaided.", "I pay on seeing the original’s winning numbers even though its separate serial number faded. No serial check is required.", "I accept an original with a torn corner because the winning numbers remain readable. The clause never requires an intact ticket."],
+"L03-14":["I send the student her grade and a scan of the script made before marking. It’s a copy of her paper.", "I email the result and marked script seconds before the hearing starts. The rule guarantees no reading time.", "I send a verbatim typed copy of her paper with her grade. The clause never requires a facsimile of my handwritten annotations."],
+"L03-11":["I let overseas buyers appoint local friends to pay and collect at the shop. The friends arrange onward shipping.", "I exchange textbooks for foreign editions with an overseas library. We trade books without making a sale.", "I sell the books to an overseas university at its purchasing officer’s visit to our Bangkok shop. International delivery follows the sale."],
+"L03-19":["I let students attend graduation but postpone the formal award of their degrees until the rent is paid.", "I keep the ceremony open but require a cleared rent account before releasing final marks needed to confirm a degree.", "I allow graduation attendance while making rental clearance a condition for submitting the final dissertation."],
+"L03-15":["I email parents a private link to tonight’s project slides, with the photographer named on each slide containing the picture.", "I upload a downloadable booklet to the parents’ portal tonight with the photographer’s credit printed directly below the picture.", "I host a private video call for parents tonight and show the project with a visible credit throughout."],
+"L03-12":["I apply a $100 excess to each athlete’s annual equipment claim. The separate allowance still pays up to $800.", "I offer equipment vouchers worth $800 but buy them at an educational discount, spending less than their face value.", "I make a separate offer covering replacement value after depreciation. Used equipment qualifies, but the receipts show original prices."],
+"L03-13":["I include students joining the class after the lecturer’s request. The licence specifies a year rather than a registration date.", "I count students auditing the lectures for free. The licence never limits billing to students paying tuition.", "I charge again when the lecturer requests a replacement copy next January. The same chapter was requested in two calendar years."],
+"L03-17":["I give a joint weekly lecture and take requests, then repeat each workshop in two languages at different times myself.", "I keep the joint lecture and request form, using live translated captions instead of interpreters in single-language workshops.", "I accept requests and hold the joint lecture, but rotate the spoken workshop language each week for the whole class."],
+"L03-18":["I announce the class and open a survey, then finalise the timetable while the survey remains open. No waiting period applies.", "I tell students about the class and invite comments at a later forum, approving the timetable immediately without restricting discussion.", "I announce the new class and invite comments by post, then confirm the timetable before the first delivery arrives."],
+"L03-16":["I open the file on a campus computer and share its screen in a private online seminar with all twelve students.", "I let everyone use remote desktops from home. Each student opens the scan on a campus computer through their browser.", "I let a tutor read the chapter aloud from the campus computer on a group telephone call to students at home."],
+"L04-11":["I show the château owner’s written permission to serve drinks at the wedding. The clause never specifies a licensing authority.", "I show proof I can serve soft drinks to the wedding guests, then collect the deposit while awaiting permission for wine.", "I let the couple pay the deposit directly to the château to hold for us. I collect it only after approval."],
+"L04-12":["I offer a free change and allocate the hall’s security bill across cancelled dates. Each refund statement includes the paid receipt.", "I offer alternative dates free and deduct the wages paid to protect each couple’s stored decorations, showing signed wage receipts.", "I offer free changes and charge refunds only for maintenance supplies bought during closure. I show receipts without proving which wedding benefited."],
+"L05-16":["I include one checked bag if booked a week ahead and clearly price later bookings separately before purchase.", "I include bag carriage from the city check-in office but publish a separate handling charge for bags presented at the airport.", "I include ordinary checked bags but disclose a separate handling fee for sporting equipment inside a suitcase before selling tickets."],
+"L05-19":["I require entrants to buy a resort activities pass before redeeming their prize, explaining the condition when they enter.", "I disclose that winners must join our paid holiday club to claim their two nights. The room itself costs nothing.", "I tell entrants that booking both free nights requires a paid third night at the resort."],
+"L05-13":["I pump fresh air into the dining room at higher pressure so drain odours cannot drift in from adjoining rooms.", "I fit a temporary airtight floor covering above the damaged joint. The smell stops without disturbing the buried pipework.", "I install an extraction fan in the service void to draw odours outside before they reach the dining room."],
+"L05-11":["I display all totals before payment but rank flights by total cost per mile. My longer route wins despite costing more.", "I show full prices but buy the sponsored slot above the sorted list. No rule requires the top position to be cheapest.", "I display the full return fare but order results by the outward leg alone. My costly return leg never affects placement."],
+"L05-12":["I print the notice on each ticket immediately but keep tickets at the embarkation desk for collection after payment.", "I print tickets with the notice before the call and take payment without reading them aloud. Printing alone satisfies the clause.", "I take a binding reservation deposit before issuing any passenger tickets. Each ticket later carries the required notice before final payment."],
+"L05-17":["I use the time the aircraft crossed the destination airport boundary. That came before the landing and the three-hour mark.", "I use the time the aircraft cleared the runway, still just inside three hours. The rule never refers to disembarkation.", "I use the recorded arrival of the aircraft at the airport’s assigned parking area before the delay reaches three hours."],
+"L05-20":["I record the decision and remove the flight immediately but leave the refund and rebooking team to process bookings tomorrow.", "I log the decision and remove the flight within minutes but send notices by ordinary post. Passengers receive them days later.", "I log the cancellation and clear the website straight away, then wait until tomorrow to suspend automatic ticketing for standby passengers."],
+"L05-23":["I publish verified planting totals beside a question asking whether our flights can give more to nature than they take.", "I show measured emissions reductions from a specific test flight beside evidence of forest recovery and let travellers draw their own conclusions.", "I pair verified campaign results with the restored forest beside every destination. Travellers make the connection without any claim about individual flights."],
+"L05-15":["I approve the new club in writing at today’s rent with an automatic increase from the second month.", "I give written approval and offer the new club a rent linked to its membership, raising payments as more pilots join.", "I approve the club in writing and negotiate a premium rent in exchange for extending its lease by five years."],
+"L05-18":["I offer a live evening show online to guests in their rooms during pool closures. The clause never specifies a stage.", "I credit €50 to the group booking for each qualifying day. Nothing says the amount is payable separately to each guest.", "I move the evening show indoors during pool repairs. Guests miss the advertised outdoor setting but a performance remains available."],
+"L05-21":["I send the full consent list in descending satisfaction order, asking the site to invite only the first batch this week.", "I supply the names of consenting guests and separately propose a shortlist for invitations. The clause governs the list, not selection.", "I ask disappointed guests whether they prefer to withdraw their consent pending a resolution, then send all remaining names."],
+"L05-14":["I record the dining hours and replace overnight room service with the late snack cupboard commonly used in comparable hotels.", "I log the shortened hours and get the buyer to approve the revised restaurant rota in person at our handover meeting.", "I keep records and cut buffet service to the standard breakfast window used by hotels in our market."],
+"L05-22":["I feature the commission-paying hotel in the page header and keep a correctly priced cheapest-room summary in the footer.", "I show every correct price in a comparison table on page one but reserve its default expanded column for the partner.", "I sort the list by true price and reserve the first page’s photograph gallery for higher-paying partners at their actual rates."],
+"L06-11":["I end both race programmes before six and run a mobile film shoot afterwards with riders following a camera vehicle.", "I finish racing by six and hire riders to ferry sponsors between the paddock and the evening hospitality tent.", "I close the races on time and keep bikes running on a rolling road for the sponsors’ evening performance measurements."],
+"L06-12":["I hire a horse-drawn passenger cart for the golfer throughout the tournament. Every motorised cart remains with a spectator.", "I provide a pedal-powered passenger cart with a driver to take him between shots, leaving the powered fleet fully booked.", "I supply the golfer with a seat in a spectator’s hired cart by agreement. The spectator keeps the booking."],
+"L06-13":["I split the sale proceeds equally and recover my valuation expense separately from our joint budget. My family keeps that reimbursement.", "I sell at auction and split the proceeds equally, then earn a separate appearance fee for telling the story of the catch.", "I sell the ball after renting it to a museum for a year. We split the sale proceeds but I retain the rent."],
+"L06-16":["I let fans queue for several seating sections together. I give the resale notice and full section price at checkout after seat assignment.", "I open the queue before seats go on sale. My checkout page displays the full price and reseller status as soon as sales begin.", "I start the queue as soon as fans open the event page, then show the resale terms and full cost again at checkout."],
+"L06-17":["I claim my share when the original sponsor signs next season. The clause never requires my appointment to continue through signature.", "I claim commission on each separate sponsorship the original sponsor signs through the new agent. The clause counts deals rather than introductions.", "I claim commission on the signed sponsorship’s later performance bonuses. Payments made after the agency change remain part of that deal."],
+"L06-14":["I refund the fan and subtract the resale price, then ask the promoter to cover the shortfall through a reduced venue hire charge.", "I refund the cancelled seat and credit the resale income. I charge the promoter for staff time spent arranging the cancellation.", "I refund the customer and credit the resale proceeds in full. Our agreed profit split can allocate any remaining loss to the promoter."],
+"L06-15":["I register the player within 48 hours but restrict midweek changes to match squads until the following fixture list is published.", "I register the transfer immediately and introduce a separate three-day appeal period before newly registered players can compete.", "I record the transfer the same day but require the clubs to attend mediation before the player’s first match."],
+"L07-11":["I sell the coat for $1 and require a separate refundable cash deposit to take the display hanger home with it.", "I offer the coat for $1 through our paid shopping club. The clause names the price but says nothing about membership.", "I publish a separate collection fee for retrieving the coat from storage. The shopper buys it for $1 but pays to collect."],
+"L07-12":["I require manual confirmation for every text after the first hundred. The extra step slows sending without adding a charge.", "I allow one free outgoing message at a time and wait for a delivery report before accepting the next.", "I impose a daily allowance measured in characters rather than messages. Domestic texts still carry no additional charge."],
+"L07-13":["I publish the form and assign every applicant a support appointment. The first week has twenty slots and the rest follow later.", "I publish the same form for everyone but process reports in batches by game title, limiting this week’s workload.", "I publish the form and automatically combine duplicate reports into one technical investigation per fault before reviewing individual refunds."],
+"L07-15":["I clearly display both figures and charge £85 per occupied bay when one vehicle takes two spaces throughout its stay.", "I display both figures and specify a fresh £85 charge at midnight if the same overstay continues into another day.", "I display the free period and charge, then charge £85 for overstaying in each of two separately timed sections of the park."],
+"L07-14":["I collect the money into escrow and issue the receipt at checkout. The shop can review the price before releasing the printer.", "I accept payment through a third-party wallet that releases funds to the shop only after review. The buyer receives an immediate receipt.", "I collect the first instalment when the buyer orders and issue a receipt immediately, leaving the shop time to review before posting."],
+"L07-16":["I disclose the 30-day trial and €120 annual renewal, then post the first reminder before billing. Delivery may take several days.", "I explain the renewal and send the first reminder through the parent’s account inbox. No rule requires them to open it.", "I explain the full terms and send the first reminder after cancellation closes but before the payment is collected."],
+"L07-17":["I list both with accurate technical pages but order plans by profit so customers scrolling from the top encounter hybrid first.", "I identify each cable on its technical page and give only the hybrid listing a direct booking button.", "I list both plans with accurate cable details and promote only hybrid in the package builder for broadband and television."],
+"L08-11":["I pay one $30 bonus shared between the two qualifying workers. The dairy must pay once daily, not once per person.", "I schedule deliveries to a distribution centre for onward transport to shops. Our drivers never deliver directly to shops.", "I assign each worker a morning packing shift and an afternoon delivery shift, each shorter than the standard full shift."],
+"L08-20":["I negotiate an agreed early departure after finding the buyer. The sale closes weeks later, comfortably inside six months.", "I step down as brewer but stay on as a consultant. The sale closes within six months of leaving employment.", "I leave voluntarily and claim when the buyer signs a binding sale agreement within six months, although payment comes later."],
+"L08-13":["I publish a higher fare for climbing the hill before drivers choose. I deduct nothing and log any penalties separately.", "I give drivers completing the hill route a guaranteed paid return trip. Refusals remain available and trigger no deduction or penalty.", "I increase the advertised fare each time the hill job goes unclaimed. Everyone may decline without losing earned pay."],
+"L08-14":["I remain logged in inside the zone while completing the firm’s mandatory incident report. That hour is work rather than a break.", "I charge the electric cab at a station inside the zone while logged in. Refuelling for work isn’t a personal break.", "I stay logged in at the local depot while dispatch loads urgent parcels into every passenger seat for a work delivery."],
+"L08-15":["I pay a trained rider and phone dispatch as she checks in. The notice arrives before the first delivery without advance commitment.", "I pay for trained cover and send dispatch the rider’s registration number alone. Dispatch can look up the name itself.", "I book and pay the next available trained rider through a pool and notify dispatch of the pool assignment before allocation."],
+"L08-16":["I license my own interview training videos to competing firms for royalties. They buy access without employing me.", "I lend a rival working capital and earn interest for six months. The lending agreement creates no employment relationship.", "I sell a rival my recruitment handbook outright for a fixed price. A sale of existing work is no job."],
+"L08-17":["I combine the retirees into a larger group policy and negotiate lower lifetime premiums through collective buying power.", "I keep the same lifetime benefits but switch insurers after year three to accept a cheaper competitive quote.", "I negotiate a lower premium by making the employer plan secondary to other existing insurance. Every retiree remains covered."],
+"L08-19":["I offer the starring voice in an animated feature with the same fee and director approval. No live performance is required.", "I offer a lead in a paid script reading with identical pay and director approval. The clause never promises a full production.", "I offer a leading part in a streaming comedy series with unchanged pay and director approval. The medium is unspecified."],
+"L08-21":["I record the journeys and schedule nine hours on site plus two hours repairing customers’ equipment at our own workshop.", "I log travel and book nine hours on site, then require the crew to complete paid safety reports at headquarters.", "I log every journey and book nine hours in homes plus a separate repair on a broken vehicle in a public lay-by."],
+"L08-12":["I agree with staff to replace their contracts with higher basic pay in return for retiring the separate relocation supplement.", "I invite staff to form a worker-owned cooperative that contracts to run the warehouse. Individual retail contracts end by agreement.", "I negotiate a new collective contract replacing the existing terms at the same warehouse, keeping duties unchanged and dropping the supplement."],
+"L08-18":["I record daily handling by the baggage team and refer the claims of staff officially employed as Baggage Handlers.", "I log every shift and send the claims of workers now employed as trainers. Their former loading title no longer applies.", "I log freight duty and refer claims from employees with the combined title Cargo Loader and Dispatcher. The specified title stands alone."],
+"L08-22":["I pay old commissions on time and average the last thirteen complete payroll weeks, leaving out a strong unfinished week.", "I pay existing commission on schedule but calculate each leave day’s average over the thirteen weeks immediately preceding that particular day.", "I average daily commission for each leave day using its own thirteen-week window. Earlier leave days lower the average for later ones."],
+"L09-15":["I stay behind the screens and photograph the skyline through a transparent panel with the lit windows in the foreground.", "I stay behind the screens and photograph the light reflected onto my own angled mirror, keeping every piece of equipment behind them.", "I zoom in through the perforations in a mesh privacy screen. Both the camera and I remain behind it."],
+"L09-18":["I explain the haunting I believe happened but save the ghost hunters’ dramatic theories about its cause for the housewarming.", "I describe the haunting itself and leave the history of midnight visits from ghost hunters for later. Those visits were human.", "I discuss the haunting I believe happened in the house and save the stories about the detached barn until after signature."],
+"L09-11":["I sign a short electronic sale agreement at dinner with one owner. The clause never requires handwritten signatures.", "I sign identical sale agreements in separate copies with one owner. Neither of us needs to wait for the other’s original.", "I ask one owner to join me in signing the dinner meeting minutes expressly agreeing the sale and price."],
+"L09-16":["I charge once when the seller accepts the buyer’s offer orally. The rule never calls for a signed sale agreement.", "I invoice once for the agreed price including deferred instalments. Payment for the flat can come much later.", "I charge on acceptance of an offer that includes a conditional extra payment. The clause never excludes contingent parts of the agreed price."],
+"L09-17":["I agree just the next payment date with the owner, leaving later dates unchanged. No full replacement plan is required.", "I exchange matching calendar invitations with the owner and we both accept. The agreed dates are recorded without a signature.", "I agree with the manager to shift every remaining payment back exactly fourteen days. The new dates follow from the original calendar."],
+"L09-19":["I send a warning by email on Friday evening and count the following weekends. Ten calendar days include only six working days.", "I send the warning through the tenant’s rent portal and reject ten days later. The clause never requires an acknowledgement.", "I send a translated warning through the tenant’s appointed agent. I count ten days from dispatch, even if the agent forwards it later."],
+"L09-12":["I spread the quarterly rent evenly across its days and refund February at that rate. The shorter month earns less than a third.", "I apportion each month using trading days, refunding all of February’s share and keeping the payment allocated to March’s extra trading days.", "I refund February to the tenant’s original payment card on our regular quarterly refund date, retaining the funds until then."],
+"L09-13":["I calculate a fixed management allowance within the cap and add it to the owners’ five per cent contribution.", "I lower the bill from £100 to £95 when the actual five per cent share falls to £50. The ceiling still holds.", "I charge a three-year average of actual upkeep shares, capped at last year’s figure. Earlier expensive repairs lift this year’s charge."],
+"L09-14":["I sell the building for £1,000,001. The fee specifies exactly £1 million rather than a minimum price.", "I agree a property exchange instead of a cash sale. The prospect takes my building and I receive another building in return.", "I sell to the named prospect and a second buyer jointly. Neither purchases the entire building for £1 million individually."],
+"L09-20":["I show all 108 monthly figures and take immediate payment while allowing the original tenant to keep income from subletting.", "I issue the monthly breakdown and collect all the rent before seeking a replacement. Future vacancies need no estimate under this clause.", "I show the full monthly schedule and offer a separate future rebate conditional on a replacement paying every instalment on time."],
+"L09-21":["I use the platform’s free introductory listing and bill below its published standard rate. The limit concerns advertised prices rather than costs.", "I pay with loyalty points earned on previous listings and charge the owner the published cash rate.", "I submit the listing during a temporary trade promotion and bill halfway between my promotional cost and the public rate."],
+"L09-22":["I keep the deposit and refund the instalments with the buyer’s agreement as credit towards a different flat. The cash stays here.", "I refund all instalments less a debt the buyer agrees to settle by offset. The $8,000 deposit is deducted only once.", "I return the instalments in full but retain the interest earned on them alongside the deposit. Only instalments must be refunded."],
+"L09-23":["I ask our jointly chosen valuer for a range of comparable rents. A range gives guidance without setting a single figure.", "I commission my own valuation and reject the grocer’s figure. An expert I hired alone cannot trigger renewal.", "I agree on a valuer to inspect the shop after the lease expires. Until then neither route has fixed the rent."],
+"L10-11":["I keep entry open and offer a separate optional discount for ticking the advertising box. Each consenting entrant makes a distinct choice.", "I invite club members who already accept personalised offers to enter and ask them to confirm their choices on the separate advertising checkbox.", "I provide the separate checkbox and ask anyone undecided to revisit it after entering. No entry counts as permission."],
+"L10-14":["I use the neutral title Passenger whenever the optional field is blank. Every greeting then has a title without guessing anyone’s gender.", "I use a previously chosen title from the passenger’s saved preferences unless they ask to change it. The ticket field stays optional.", "I give passengers the option of approving a greeting by phone. Their chosen title need never appear in the ticket form."],
+"L10-12":["I ask the member for fresh permission limited to the original campaign for another week, removing the second advert immediately.", "I replace the portrait and name with an illustration of the product. The same booked adverts continue beyond tomorrow.", "I ask the member to approve an anonymous version showing only their hands. The original portrait comes down but the advert stays."],
+"L10-13":["I recognise a verified lender whose loan is still being repaid on schedule. A creditor needn’t have overdue payments or a judgment.", "I recognise the new owner of a verified debt after a transfer. The clause never restricts access to the original lender.", "I treat both people who jointly lent the homeowner money as creditors. Each has a claim without any court proceedings."],
+"L10-15":["I keep each recipient’s name and describe its role in delivering the catalogue. The rule never specifies what description to use.", "I record names individually but describe each recipient by its parent organisation and mailing purpose, without listing the transfer times.", "I supply the full record of names and a separate chronological list of dates. No term requires connecting each recipient to a date."],
+"L10-16":["I explain the controls and let walkers opt into a separate suggestions service that remembers their favourite routes.", "I explain each setting and keep named routes that walkers deliberately bookmark instead of automatically adding walks to history.", "I explain the settings and let walkers add completed routes to their personal planning calendars for future suggestions."],
+"L10-17":["I offer parents a printable recovery code containing the draft, delete the form by day fourteen and await parental approval.", "I let parents explicitly reserve an unfinished profile for a month, erase abandoned forms weekly and require approval before activation.", "I erase the main form on day seven and let parents resume from their own saved file before approving activation."],
+"L10-18":["I clear active profiles but retain the original transfer ledger linking each points movement to its former ID.", "I preserve balances and clean active profiles while leaving old ID numbers on historical monthly statements.", "I remove old profile numbers but keep the original redemption receipts for members challenging their points totals."],
+"L11-12":["I obtain both signed notices cancelling the machinery hire immediately while expressly leaving insurance costs for later negotiation.", "I collect both directors’ signed notices cancelling the next monthly renewal only, leaving the current contract to expire.", "I get both directors to cancel the hire from the recorded return date and leave the damage assessment outstanding."],
+"L11-11":["I send notice ten days before the crew’s first shift, after they have already reserved the equipment for me.", "I send ten days’ notice measured from our first working shift, excluding the earlier unpaid equipment briefing.", "I send notice ten days before the first shift, naming a cancellation date that follows the crew’s preparation week."],
+"L11-16":["I charge C$50 for online filing and require the rider to fund an independent payroll audit before review.", "I accept online claims free but require prepaid delivery of the original records to both hearing officers.", "I charge C$35 for online filing and have each rider book a private transcription service before the hearing."],
+"L11-13":["I sign before work starts and ask a court whether my guarantee has expired, leaving construction disputes to arbitration.", "I sign for the trust and seek a court ruling on the bank’s right to transfer my separate guarantee.", "I arbitrate the building delay but ask a court to release the collateral supporting my loan guarantee."],
+"L11-14":["I rely on our written approval for group arbitration at another branch, since the wording sets no geographical limit.", "I submit the whole shift’s claim using our earlier written approval even though that approval named a different arbitrator.", "I use the signed group approval from our cancelled hearing because the clause requires approval, not a completed hearing."],
+"L11-15":["I ask a Texas judge to set a boundary for equipment access without alleging any breach of contract.", "I seek a Texas court ruling on the builder’s future payment duties before any invoice falls due.", "I bring a Texas claim for the value of extra work outside the signed agreement."],
+"L11-17":["I claim the fee for recalibrating safety sensors after repairs because the original invoice records only physical damage.", "I claim for a second repair after the garage’s replacement part fails, a fault outside the original damage list.", "I seek the mandatory roadworthiness inspection fee separately because checking the finished repair is not itself a repair."],
+"L12-11":["I leave only clothing in the catalogue and stage a public demonstration of counting seven million points beside a real jet.", "I keep the catalogue unchanged and include the jet in a separate seven-million-point rewards poll on the brand’s app.", "I list hats and jackets alone but invite fans with seven million points to a jet viewing at the airport."],
+"L12-12":["I include “Ad” in the caption under a chapter heading for the equipment review following the opening workout.", "I use the caption “Training diary, with Ad details below” while the opening sequence shows only my usual morning exercises.", "I put “Ad” in the full video caption and share the opening separately as a silent looping preview."],
+"L12-17":["I mention the prize draw above a calendar with a circled payment date and invite readers to confirm their address.", "I put the prize draw on the front beneath a photograph of an open vault and a personalised prize number.", "I head the invitation “Prize draw” and ask which colour ribbon the reader would like around the prize."],
+"L12-14":["I list all costs on the plan page but rank plans on the search screen by internet charges alone.", "I itemise every fee and lead with the annual saving on broadband alone compared with twelve months at $45.", "I display all three prices side by side under separate headings and highlight the $30 internet component in the comparison chart."],
+"L12-15":["I send a transparent wrapper showing the watch offer through its window and print the subscription requirement on the covered flap.", "I include the paid subscription condition on an enclosed audio greeting and lead with a watch photograph on the envelope.", "I state the subscription condition on the reverse of the watch photograph, visible when readers unfold the mailing."],
+"L12-13":["I announce both apps and let small-app entries win ties when all entries receive random scores from one to ten.", "I name both apps and draw randomly from all small-app entries plus a random tenth of large-app entries.", "I announce both apps and reroll the first large-app result once, keeping the final selection random."],
+"L12-18":["I leave the word off the packet and show a toddler carrying a heavy shopping basket beside the fruit strips.", "I print the ingredients alongside a little weightlifting medal bearing the slogan “Fuel for tomorrow’s champions”.", "I remove the word from the packet and put a strength-themed nursery rhyme on the shop display."],
+"L12-16":["I give sixty days’ notice during the sale negotiations so the buyer can offer the wall to competing advertisers.", "I give sixty days’ notice after exchanging contracts and install the new sign before the buyer takes possession.", "I give sixty days’ notice as part of a completed sale’s handover, even though the new owner accepts existing leases."],
+"L12-19":["I test every pump at minimum output and advertise the biggest measured saving before the winter trial begins.", "I use each manufacturer’s published efficiency test and quote the results without arranging a common household trial.", "I test all pumps with hot water switched off and advertise the measured saving on room heating alone."],
+"L12-20":["I review the platform unpaid while earning a regular salary for presenting a separate programme on it.", "I earn royalties when viewers stream my films there, but charge nothing for the review itself.", "I receive a consultancy payment for helping design the service and review its finished version for free."],
+"L13-14":["I offer shoppers the vocals and instrumental backing as separate thirty-second samples to compare each part before buying.", "I compress a full minute of music into thirty seconds at double speed so customers can hear the vocals.", "I mix the opening and final verses into separate stereo channels of one thirty-second sample."],
+"L13-11":["I distribute the complete film on preloaded memory sticks with the original score included.", "I send free promotional DVDs to cinema ticket holders without charging them for the discs.", "I include the scored film in the permanent video library of a new home projector."],
+"L13-12":["I play the opening riff and keep the original drum pattern under every verse of the parody.", "I include the opening riff and sing the hit’s first verse with only the final word changed.", "I start with the riff and use the original string arrangement behind our new chorus."],
+"L13-13":["I respond within thirty days with an offer conditional on securing finance, leaving first choice open while the funding decision waits.", "I send a response on day thirty requesting proof of script ownership before deciding whether to exercise first choice.", "I reply with a shortlist based on the writers’ pitches and keep first choice while commissioning an audience survey."],
+"L13-15":["I release the track with a freshly performed version of the beat while the permission request for the recording is pending.", "I borrow one brief drum strike and stretch it to five seconds, measuring the sample at its original length.", "I invite fans into a supervised studio listening session and keep the single unreleased until all longer samples are cleared."],
+"L14-12":["I match the shell exactly and fit the oversized wheels we stock, raising the rhino far above the ground.", "I keep the shell shape and cover it with our stock zebra print, including the face.", "I use the approved shell but attach our standard long steering pole instead of the short pull strap."],
+"L14-15":["I report exact matches and recommend approval anyway because the clause requires a report, not a veto.", "I report no exact matches where the nearby home is registered as Orchard Heaven, just one letter away.", "I report every exact match in our province and leave out a home registered under the French translation of Orchard Haven."],
+"L14-11":["I sell fans kits of unassembled blank parts and let them build their own matching helmets.", "I run paid helmet-making workshops where fans shape their own replicas and pay me for the tuition.", "I charge fans to paint helmets they already own in the colours worn by the film’s characters."],
+"L14-13":["I put the archive’s full column viewer on the subscriber homepage, opening today’s column automatically.", "I offer a live archive reader that sends the latest column straight to subscribers’ electronic bookshelves.", "I give subscribers a public archive index by author, with today’s column readable in full beside yesterday’s."],
+"L14-16":["I name each herb and its weight in a live cooking demonstration without handing anyone a document or recording.", "I supply a reusable measuring scoop set calibrated for each herb and demonstrate the mixing order in person.", "I sell a concentrated herb paste for the supermarket to stir through its own base, keeping my recipe in house."],
+"L14-14":["I sell the toys now with payment held in escrow until inspection after expiry, leaving the invoice unsettled.", "I agree a binding sale now but let the customer draw stock on account and settle monthly after expiry.", "I take an order deposit under a reservation agreement, with the toy invoice payable on completion after expiry."],
+"L15-13":["I fold each poster into a freestanding paper tiger and number the sculptures as a collector’s series.", "I emboss the existing tiger’s stripes into raised ridges and sell the original textured sheet in a presentation case.", "I perforate the original background into a night sky and frame each poster against a backlight."],
+"L15-14":["I weave a member’s pattern into scarves on a loom and sew the weaving town into each label.", "I use a member’s stencil to sandblast the design onto glass and mark each piece with its workshop location.", "I mould chocolate bars in a member’s design and print the confectionery factory’s address on each wrapper."],
+"L15-11":["I commission one panoramic illustration during the session and use a different detail as each month’s cover.", "I have the artist prepare a layered illustration in one sitting and reveal a different layer each month.", "I ask for one outline during the viewing and publish twelve colour treatments without showing the source portrait again."],
+"L15-12":["I transfer the bronze on delivery but keep my original scale model and decide who gets access to reproduce it.", "I transfer ownership of the bronze while requiring individual sellers to seek permission to use my signed miniature designs.", "I hand over the finished statue and retain the separate digital sculpture file used to print the fundraising miniatures."],
+"L15-15":["I exchange the authenticated portrait for another painting in a direct swap without selling it for money.", "I use the verified portrait as collateral for a loan while keeping title and making no sale.", "I license the authenticated image for book covers during the two years without transferring the portrait itself."],
+"L16-11":["I sell rolls of fabric bearing the exact zigzag, leaving fans to choose and make their own outfits.", "I charge for painting the team zigzag onto supporters’ arms before each match without supplying any clothing.", "I sell tickets to a sewing class where fans recreate the design on their own jackets."],
+"L16-12":["I fit the glossy red soles to undyed leather shoes and let the label choose its final upper colour later.", "I fit the glossy red soles to contrasting silver trainers with black removable straps for the second label.", "I supply glossy red sole units for a second label’s transparent shoes, worn over contrasting black socks."],
+"L16-14":["I mix leftover blues into a marbled finish across the marked area because the clause specifies no uniform shade.", "I apply cobalt paint to a removable protective film covering the indicated area of each sole.", "I paint a blue border inside each marked area, since the diagram sets the location without specifying coverage."],
+"L16-16":["I feature the Italian bags in a workshop interview and show the rest as matching accessories, retaining every production record.", "I keep manufacturing records and arrange the collection by artist, pairing each Italian bag with a matching overseas design.", "I feature the handmade Italian bags in a lookbook alongside the other models, keeping the records in our office."],
+"L16-13":["I negotiate a single chain-wide licence through its head office, log the contact and date, and split the profits.", "I record the date and recipient of one catalogue pitch, approve repeat orders myself and share each profit equally.", "I log one pitch to an online marketplace and agree a year of seasonal designs while paying the designer half."],
+"L16-15":["I supply the marketplace operator wholesale and let it sell from its own inventory as an independent retailer.", "I take payment through a shared marketplace terminal at a shopping festival, where customers browse several boutiques.", "I sell through the marketplace’s printed mail-order catalogue and accept orders on its telephone line."],
+"L17-12":["I ask players to confirm their chosen cape colour during fitting and offer immediate purchase beside that selection.", "I let the player confirm a costume for an upcoming tournament and charge the displayed price during the fitting session.", "I invite players to confirm one outfit from a comparison screen and complete the purchase before the fitting ends."],
+"L17-14":["I demonstrate a real switch during a free trial without showing the cost of continuing after the trial ends.", "I show a real switch in every advert without naming the game or listing other compatible titles.", "I show a working switch from the menu of a supported game without demonstrating saved progress carrying over."],
+"L17-11":["I negotiate extra distribution territories for the same fee and pay the studio its share of actual first-year profit.", "I take the saving as a discount on a separate printing contract and include every actual distribution discount in profits.", "I apply the discount to first-year development costs for a free game update, paying the studio its share of remaining profit."],
+"L17-13":["I show a single draw’s price and rare odds before each attempt without displaying the average spend to win the outfit.", "I display the price and rare prize chance as a percentage beside a gallery featuring only the costume.", "I show the exact entry price and rare odds after the purchase confirmation but before the draw animation starts."],
+"L18-15":["I use the forecasts internally to set a maximum takeover bid and present it immediately without releasing the figures.", "I calculate the borrowing needed for a deal between the quarries and approach lenders without sharing the forecasts.", "I use the projections to design a share exchange between the quarries that gives my owners control."],
+"L18-11":["I take orders for individual bottles from a drinks dispenser and pay $2 on any full cases sold separately.", "I keep the old beer on seasonal orders only, paying $2 per case during its brief summer run.", "I act as the brewery’s delivery agent for direct orders and pay $2 only on cases I sell myself."],
+"L18-12":["I leave refunds pending independent verification where customers complained but the buyer cannot document the original double charges.", "I cover the complaining policyholder’s refund but leave payments to silent customers with the same problem to the buyer.", "I decline to reimburse account credits offered at renewal because the buyer has not actually refunded those payments."],
+"L18-13":["I keep £3m immediately after the dividend, then pay an ordinary supplier invoice from that cash the following morning.", "I borrow enough to hold £3m at payout and repay the short loan when it matures next week.", "I keep the £3m in a cash account pledged to our lender, leaving it unavailable for clean-up work."],
+"L18-14":["I bill £280,000 for finding the seller and agree a share of future savings paid directly in company shares.", "I invoice £300,000 for takeover work and negotiate separate payment from the seller for its own disclosed advisory work.", "I invoice £290,000 for my services and request settlement of separate unpaid travel costs directly with the travel agency."],
+"L18-16":["I request an independent second opinion and cancel if only that adviser issues a letter by 30 June.", "I accept a draft for discussion but cancel in July if the named adviser never issued the final opinion by June.", "I wait until the revised accounts arrive before deciding whether to exercise the cancellation right triggered by the missed deadline."],
+"L18-17":["I borrow twice the audited profit and offer new shares to investors for the rest of the purchase price.", "I sell surplus property and add the proceeds to a takeover loan exactly twice last year’s audited operating profit.", "I borrow up to the limit and raise the remainder through non-refundable contributions from our current shareholders."],
+"L18-18":["I give the rival exclusive access to the accounts for due diligence without selling anything during the thirty days.", "I pursue a long lease of the premises with the rival, leaving the business itself unsold.", "I negotiate a joint venture with the rival during the thirty days and retain ownership of my existing business."],
+"L19-11":["I suspend the holder’s proxy votes as well as personal votes after identifying the missing ownership information.", "I suspend the entire holding when only one of several jointly held share blocks lacks ownership details.", "I apply the suspension immediately after identifying a missing owner, before allowing any further time for corrections."],
+"L19-12":["I obtain exactly 67% approval and move next year’s election to the first business day after this year’s December vote.", "I schedule the next annual election in January after a late emergency postponement of this year’s vote approved by 75%.", "I obtain unanimous approval for a date ten months after the last election because the rule sets no minimum interval."],
+"L19-13":["I buy the shares after two years and retain the later sale proceeds to fund training for current employees.", "I complete the sale negotiations before the buyback but keep payment conditional on a later valuation, with no payout declared.", "I buy at book value plus declared payouts and use the later proceeds to redeem shares from current employees."],
+"L19-14":["I convert every share one for one and then invite directors to subscribe before opening applications to everyone else.", "I convert all shares before the sale but allocate stock by years of board service, giving directors priority.", "I complete conversion after the audit and allow directors to reserve places in the subscription queue before the public announcement."],
+"L19-15":["I retain a small stake and appoint both directors on alternating terms, ensuring one can always challenge decisions at meetings.", "I sell most shares and appoint directors with limited availability, so decisions must wait for a date one can attend.", "I keep shares and replace both appointees before a meeting, requiring one of my new directors to attend."],
+"L20-12":["I decline repayment when the operator suspends construction indefinitely without cancelling the late delivery contract.", "I decline a written demand when the operator sells its place in the late order instead of cancelling it.", "I decline a refund when a missed construction milestone triggers cancellation before the contractual delivery date."],
+"L20-15":["I list a 2% exchange charge each month and collect a separate annual fee for activating foreign purchases.", "I collect a merchant commission on foreign spending and show a separate 2% exchange charge on each monthly bill.", "I list a 2% exchange fee and charge ordinary interest on unpaid foreign purchases after the payment deadline."],
+"L20-11":["I select the published buying rate rather than the selling rate and transfer the resulting euro amount on time.", "I use a published monthly average during a dollar surge and send the exact euro equivalent before the deadline.", "I use the published rate for cash purchases at a different bank and send those euros before the cut-off."],
+"L20-13":["I check eligibility on the assumption that existing deals run to maturity, excluding any expansion scenario from my calculations.", "I check the deals against current accounting requirements without modelling how a future change in lending volumes would affect them.", "I review eligibility using the lender’s annual figures and leave projections for the expansion to its separate planning team."],
+"L20-14":["I ask the accountant to deduct unpaid supplier bills from closing inventory before comparing working capital with $2m.", "I request a reserve for replacement parts that customers can no longer use, reducing the accountant’s estimate of closing value.", "I ask the accountant to discount receivables from customers who dispute delivery of the discontinued parts."],
+"L20-16":["I let staff approve each score against the published threshold without reviewing bank references, then send the scores for recording.", "I assign the quickest available staff member to approve each refusal and forward every score without requiring specialist training.", "I present only the computer’s recommended reasons for staff approval and send the bank each score without inviting further evidence."],
+"L20-17":["I charge $30 per hour and itemise the cost of renting a secure archive box for this loan.", "I charge the hourly rate and list the courier bill for moving the application between my offices.", "I add the cost of printing and binding the borrower’s file as an item alongside the $30 hourly fee."],
+"L20-18":["I retain bonds inherited through a merger of funds and reject any flagged companies when making fresh purchases.", "I buy a diversified parent’s bonds when its subsidiary earns mostly coal income but the index clears the parent.", "I retain the original holding and accept interest payments in additional bonds instead of purchasing any new ones."],
+"L21-11":["I use the highest published closing price in the month after announcement, dividing C$120,000 by it and rounding down.", "I use the published closing price on the day our board approves the fee, rounding down to whole shares.", "I issue higher-priced preference shares at their own published close, rounding down because the clause names no class."],
+"L21-12":["I approve a transfer of existing shares from departing employees to the founders in settlement of deferred pay.", "I arrange a buyback from outside investors so the founders own a larger percentage without receiving new shares.", "I attach extra dividend rights to the founders’ existing shares without issuing any new ones."],
+"L22-13":["I suspend cover after thirty empty days and require a fire inspection before lifting the suspension for the new tenants.", "I count thirty calendar dates when calculating the vacancy, including the dates of departure and arrival.", "I suspend after thirty days and process reinstatement only on the first business day of the next month."],
+"L22-18":["I count weekends and holidays within the ninety days even if the court closes on the final day.", "I apply the deadline to the court filing date even if the fleet sent its papers before day ninety.", "I decline a claim filed on day ninety-one despite an earlier mediation request because mediation is not a court filing."],
+"L22-11":["I measure the increase across the restaurant’s entire takeaway business, including sales at its other branches.", "I deduct the rise in gross takeaway receipts before subtracting the delivery platforms’ commissions.", "I calculate lost profit after deducting the wages and utility costs saved while the dining room was closed."],
+"L22-12":["I ask a local ombudsman to review the insurer’s failure to acknowledge my claim without asking it to decide coverage.", "I challenge the branch’s missed payment deadline under local rules and accept the insurer’s decision on what is covered.", "I seek reimbursement under local rules for borrowing costs caused by delayed payment after the insurer accepted coverage."],
+"L22-14":["I deduct C$500 from each floor’s separately submitted claim, since the visit itself never determines the deduction.", "I treat the builder’s initial claim and a later claim for newly discovered scratches as separate C$500 deductions.", "I deduct C$500 on each separately filed claim for damage to the interior and exterior glazing."],
+"L22-15":["I deduct the gross disability benefit before tax because the clause never limits deductions to take-home amounts.", "I deduct the disability benefit paid directly to the driver’s mortgage lender from the outstanding award.", "I deduct the disability supplement payable for the driver’s dependants because the clause does not restrict the beneficiary."],
+"L22-16":["I charge $250 each for four damaged body panels after the skid, recovering the entire $1,000 uninsured bill.", "I count the bonnet and its separately fitted inner panel individually, charging $350 for each uncovered repair.", "I charge $450 for each damaged removable roof section because the limit counts individual panels even on one roof."],
+"L22-17":["I decline the studio’s claim for lost bookings and the camera owner’s lost rental income because neither is property damage.", "I cover repair costs but exclude the price of upgrading the borrowed cameras and studio wiring during reconstruction.", "I exclude damage to rented cameras owned jointly by the producer and the director, both members of the project."],
+"L23-11":["I issue licences only to factories able to fill every club’s order together, leaving the one qualifying supplier.", "I grant each club a separate badge licence at the same factory, with no commitment to accept further applications.", "I license one factory for all match caps and offer others licences for souvenir caps the league never orders."],
+"L23-12":["I appoint the network’s local dealers as a joint review panel and notify the garage the evening before expiry.", "I name a reviewer from a rival dealership now and announce non-renewal after receiving the review, just before expiry.", "I announce non-renewal before expiry but invite new applications, including the current garage’s, after the local dealer finishes reviewing."],
+"L23-13":["I grant the extension with a tenant surrender option and offer the shop compensation to leave before its franchise ends.", "I extend the shop’s lease with its consent at another unit and rent the original premises to the higher bidder.", "I refuse an early unsigned draft that merely asks about renewal terms, since a written enquiry never requests an extension."],
+"L24-11":["I link the licence and begin the requested download when the visitor clicks to select the operating system.", "I put the licence link beside a download queue and start transferring after the visitor clicks to reserve a slot.", "I show the licence link and start downloading after the user clicks to check device compatibility."],
+"L24-12":["I deliver the complete system late but accept the buyer’s verbal approval instead of a signed acceptance of the build.", "I let the buyer’s replacement contractor finish the project, leaving my original build without a final sign-off.", "I hand over the source code before cancellation and collect a receipt for the files alone, leaving acceptance outstanding."],
+"L24-13":["I transfer rights for 25 users under my subscription, which ends if I stop paying the publisher.", "I transfer rights to run the software on 25 hired laptops for the duration of their hire.", "I transfer a 25-user licence tied to this design project, so access ends on delivery of the artwork."],
+"L24-14":["I cancel in writing after trading by phone at the correct price while the screen was blank.", "I give written notice cancelling my automated trade during the outage, although my program had a working price feed.", "I cancel in writing despite checking the correct price with the other trader before placing my order during the outage."],
+"L25-15":["I show the owner the plans at breakfast and get a thumbs-up in front of both electricians.", "I have the owner approve the wiring on site by marking the agreed cable routes directly on the walls.", "I get the owner's approval at eleven and the owner retracts it at eleven thirty. Approval still happened before noon."],
+"L25-11":["I fit a cheaper range made by the named brand and close the walls without ordering its premium pipe.", "I fit unused lengths of the named brand left over from another hotel and close the walls without checking their age.", "I use the named pipe with cheaper joints and seal the walls. Only the pipe brand was specified."],
+"L25-12":["I meet every minimum at a steady load but choose joints vulnerable to repeated changes in wind direction.", "I meet the handbook minimums using cheaper bearings rated for only twelve years of continuous operation.", "I meet every minimum with standard piles but choose thinner sacrificial outer sleeves that need replacing halfway through."],
+"L25-13":["I pass on the maker's warranty at handover and refer the home to the manufacturer for all later repairs.", "I ask the landlord to arrange a joint inspection first. My promise gives the home no separate repair deadline.", "I fulfil the landlord's installation duties and send the home a maintenance guide instead of agreeing to ongoing servicing."],
+"L25-16":["I secure signed leases covering 70% by day 90 with rent based entirely on each shop's future sales.", "I sign leases for 70% before the deadline but postpone every tenant's start date for five years.", "I lease 70% to a single department store that plans to find independent concession holders later."],
+"L25-17":["I submit one price covering a thousand digging hours. Hitting rock could mean buying more hours from me.", "I submit one price for the work using the university's estimated spoil weight and charge separately for heavier loads.", "I submit one total for completion by August. Extra weeks spent cutting through rock would require a new quote."],
+"L25-14":["I hire one crew to repair the drain and refit my faulty seals together, then claim their combined invoice.", "I claim the full drying costs for the flooded dock, including the extra days needed because my seals kept leaking.", "I include dismantling and rebuilding my poorly sealed joints to reach your faulty drain in the port's repair bill."],
+"L25-18":["I send a passing report on the steel wire before weaving it into this week's different mesh batches.", "I commission one outside test on the first batch and send its report before dispatching the entire lorry.", "I provide a passing inspection report from the mill's automated scanner before shipment without commissioning any laboratory work."],
+"L26-11":["I deliver 200 whole bantam chickens on Saturday, each too small to provide the usual number of roast portions.", "I send 200 whole oversized birds on Saturday. The order sets no dimensions for fitting them into the roasting trays.", "I deliver 200 whole chickens of wildly different weights on Saturday, making a single roasting time impractical."],
+"L26-12":["I confirm Friday delivery in the order thread at the market rate on arrival, leaving the actual amount open.", "I text confirmation of a loading slot for the buyer's lorry and mark the price in their message as indicative.", "I confirm the slot by text before the buyer adds a price to the order thread and send no further reply."],
+"L26-13":["I finish pure merino shawls in Auckland using half the sample's thread count, then claim payment for each.", "I weave recycled merino into rougher shawls and finish them in Wellington. Local finishing still earns the full price.", "I weave the shawls on a machine and finish them in Nelson even though the sample was handwoven."],
+"L26-17":["I open the gate every morning during laying time, when most hens prefer their indoor nesting boxes.", "I give the flock daily access to a small outdoor pen that fits only ten hens at once.", "I open the gate daily but put the perches and favourite dust baths inside, keeping most hens around the shed."],
+"L26-14":["I cross £40,000 in labour charges alone while using the dairy's own parts. The final contract remains unsigned.", "I carry on assembling at my workshop in May after the dairy closes its site, with the final deal still unsigned.", "I start assembly before the negotiations collapse and keep working afterwards. Abandoning talks never produced a signed contract."],
+"L26-20":["I hand the envelope to the bid clerk before noon while she's in the lobby. She stamps it upstairs later.", "I deliver the bid to the correct desk before noon as part of a bulk delivery the clerk processes alphabetically.", "I reach the council's goods entrance before noon and obtain a signed receipt while security holds the bid for screening."],
+"L26-15":["I arrange for the holder to open its account over a bank holiday and pay on the fifth working day afterwards.", "I lodge a cheque for the full deposit on day five. The money stays in my account until the cheque clears.", "I have the holder begin with a provisional account and count five business days from its activation for deposits."],
+"L26-16":["I collect $500 for the crate and claim the rest through my own cargo insurance, outside the freight company's limit.", "I claim $500 for the damaged crate and seek the unpaid balance from the shipowner for damage at sea.", "I send individually addressed parcels of lamps together in one reusable transport crate and claim per addressed parcel."],
+"L26-18":["I pay a subcontractor to clear the bins after my lorry misses the round and collect the scheduled $40 myself.", "I let the café deliver its bags to my depot when the lorry fails, keeping the scheduled fee and exclusive rights.", "I collect the missed load alongside next week's bins and charge $40 for each scheduled date."],
+"L26-19":["I run the factory on rented generators for the last month, reducing the grid bill used for the exit charge.", "I shift every production run to cheaper overnight hours for the final bill and leave immediately afterwards.", "I end the contract after a quiet summer month, before the electric furnaces start their expensive winter cycle."],
+"L27-14":["I submit a report showing whole liners biodegrade in six months when treated weekly with a specialist enzyme.", "I demonstrate complete breakdown of the liners in a sealed anaerobic tank instead of an open compost heap.", "I submit a laboratory report showing the liners biodegrade under continuous mechanical turning and carefully controlled humidity."],
+"L27-15":["I mention oil and gas in the radio spots but devote every television advert in the same campaign to wind.", "I compare our spending on new wind, oil and gas projects. Wind leads investment, so I display no generation figures.", "I feature a wind engineer as the campaign's narrator and mention oil and gas only in her employment history."],
+"L27-11":["I split the new duty but leave the installer paying the increased customs inspection fee on every panel shipment.", "I pay half the new panel duty and decline to share the separate border duty on the mounting frames.", "I split the duty itself equally but leave the installer to pay the extra import tax charged on that duty."],
+"L27-12":["I budget C$60,000 each quarter but combine smaller loads into fewer paid journeys, leaving part of the allocation unused.", "I budget C$60,000 for hauling but include an emergency reserve that stays unspent if no extra trips arise.", "I budget C$60,000 at full rates and claim a volume discount on the quarterly invoice for the shorter routes."],
+"L27-13":["I keep digging because fish numbers fall within the same grading band, leaving the river's overall classification unchanged.", "I keep digging while the forecast predicts a missed improvement target. The overall grade still matches last year's.", "I keep digging because the forecast predicts smaller fish populations but assigns no new overall grade to the river."],
+"L27-16":["I cite research comparing our newest factory with the rival's oldest, leaving out both companies' other production sites.", "I cite research from a summer when our solar panels performed exceptionally well, omitting the less favourable annual comparison.", "I cite a study measuring transport emissions alone, where our shorter delivery route gives us a substantial advantage."],
+"N-FR-01":["I set a full jug on every table once the kitchen receives its lunch order, leaving arriving cyclists to wait.", "I pour the first four glasses in the kitchen and put the jug of remaining tap water on each table during lunch.", "I join the small tables into one long table before lunch and put a single jug of tap water on it."],
+"N-FR-02":["I include a prepaid breakfast at the station café for each crew member, leaving my kitchen closed until seven.", "I give each crew member their included breakfast on the morning of arrival instead of the morning they leave.", "I include breakfast for all twelve and arrange delivery to the film set after the kitchen opens."],
+"N-FR-03":["I fill cheap lidded boxes with individually wrapped crêpes and give the boxes to the teachers to distribute later.", "I pack each crêpe in a lidded box designed to contain sauce only when carried upright.", "I fold each pupil's crêpe into a small lidded box that squeezes chocolate through the cardboard corner folds."],
+"N-FR-04":["I accept new bookings tonight for stays starting at midnight and leave the six rooms empty until then.", "I keep the six rooms empty until midnight and programme the booking system to release them automatically when reception closes.", "I hold the rooms until midnight and offer the delayed drivers fresh bookings at the overnight rate for any rooms still unsold."],
+"N-FR-05":["I show every lemonade price under separate afternoon and evening headings without giving the exact changeover time.", "I print every amount once beside a picture of the square, leaving the boundary between seating areas unmarked.", "I display every lemonade price in two columns labelled inside and outside, omitting which glass size each buys."],
+"N-FR-06":["I erase the browser ID and use separate permission to show reminders from the shopper's saved boots wishlist in the app.", "I delete the browser ID and feature the boots on printed till receipts under the shopper's separate in-store marketing permission.", "I remove the browser ID and send a boot offer by text under the shopper's separate permission for personalised messages."],
+"N-AU-01":["I accept the cards only for online ice cream orders, where customers choose scoops in pairs for collection.", "I accept gift cards at the wholesale counter where ice cream comes in trays of six individual servings.", "I accept every card for ice cream delivered to the swim school in group orders rather than individual shop purchases."],
+"N-HK-01":["I grind the remaining oyster pieces into dried oyster powder and supply twelve bags of 500 g each.", "I slice the remaining dried oysters into uniform strips and pack twelve equal bags weighing six kilos together.", "I pack a whole oyster on top of each bag and fill the rest with dried oyster flakes, totalling six kilos."],
+"N-HK-03":["I display each fruit's price per 100 g in turn on a single electronic sign that changes once a minute.", "I print every price per 100 g across the stall awning, where the fabric folds hide some digits from the queue.", "I display the prices per 100 g on a transparent sign over the jars, so the fruit obscures the lettering."],
+"N-HK-04":["I exchange each voucher for a standby ticket to Macau in May and sell guaranteed weekend reservations at full fare.", "I accept vouchers for the slow ferry to Macau throughout May and reserve the weekend express service for paying passengers.", "I issue May tickets in full against vouchers through a booking window that opens only after advance weekend sales close."],
+"N-HK-05":["I put the 400 cheapest seats on sale across both shows, leaving the premium price bands entirely for sponsors.", "I offer 400 seats across both shows but release only one of every three front-row seats in the highest price band.", "I set a sponsor allocation of 51% in the most popular band and offset the difference with extra public seats elsewhere."],
+"N-HK-06":["I compensate each family with an HK$600 prepaid supermarket card the next day, keeping the original fare.", "I provide an HK$600 hotel night as compensation for each untouched pass within seven days of the storm.", "I give each family HK$600 worth of replacement crossings immediately, using next week's spare capacity rather than returning cash."],
+"N-HK-07":["I bill the agreed rate per catty and add a separately itemised packing charge before rounding each invoice to cents.", "I weigh each delivery on a scale displaying whole grams. A 9.6 g portion registers as 10 g before invoicing.", "I charge the agreed rate on delivered weight before removing the tea samples the teahouse returns for quality testing."],
+"N-HK-08":["I collect three independent bids by Thursday, including one conditional on winning both jobs, then award the repairs separately.", "I collect three bids by noon, including an oral price from a firm unwilling to put its offer in writing.", "I collect three bids before Friday noon, then rule out one firm because its crew cannot start this week."],
+"N-HK-09":["I set a high price and attach a letter confirming availability subject to earlier reservations, without actually booking the crane.", "I price my work independently and attach a letter covering daytime lifting although my planned shifts run overnight.", "I set my own premium price and attach a crane letter for a smaller model that cannot handle our heaviest loads."],
+"N-IN-02":["I hand each passenger a free instant noodle pot and juice at Gate Six. The noodles need boiling water.", "I serve free hot pasta and juice at Gate Six straight from our sister kitchen. My café prepares nothing hot.", "I hand each passenger a free self-heating curry and water at Gate Six. The pack only heats once they activate it."],
+"N-IN-03":["I show the receipt and claim the full fare once. I also keep the app’s cashback from that ride.", "I claim the full fare once at today’s exchange rate using the app receipt. The studio pays more than yesterday’s conversion.", "I claim the full ride on my app receipt. My co-star claims only her share, so the studio reimburses that share twice."],
+"N-IN-04":["I print the approved design on reusable admissions bags for next month’s open day. No extra paper poster hangs anywhere.", "I turn the approved poster into a newspaper advert for the following week. Publishing a page doesn’t hang a copy.", "I embroider the portrait and course details onto staff uniforms for recruitment fairs after admissions week."],
+"N-IN-05":["I start the free airport shuttle at four from our second hotel. It reaches this hotel just before five.", "I run the free four o’clock airport shuttle with our usual advance booking requirement. Walk-up guests wait for the next departure.", "I leave at four on the free airport shuttle but take the usual toll-free road. Arrival time isn’t specified."],
+"N-IN-06":["I weigh equal bulk batches and list every harvest on the invoice. I fill each pouch to volume, not weight.", "I mix equal weights from both gardens, list every lot on the invoice and let buyers fill pouches from the blend.", "I list every harvest lot alphabetically without matching codes to gardens. Equal shipment weights tell buyers nothing about individual pouches."],
+"N-IN-08":["I calculate each branch rate by fees paid. Passing students paying full price outweigh failing students on discounts, each counted once.", "I round each branch pass rate up to the next whole percentage before averaging. Every paid annual student appears once.", "I count a pass in any subject as a pass for that student. The annual course requires several subjects."],
+"N-PH-01":["I pack twelve filled buns and twelve flat paper sleeves in one box. The café must fold the sleeves into shape.", "I box twelve sleeved buns with frozen purple yam centres. The café has to thaw the filling before serving.", "I put twelve sleeved filled buns in the box and seal them together in a single bag the café must open."],
+"N-PH-02":["I require a cinema seat number for every order at busy counters. Customers can still pay for popcorn by gift card.", "I reserve busy counters for collecting prepaid film packages. Gift cards cover the popcorn portion of each package.", "I open the busiest counters only during paid screenings and deliver every gift card popcorn order directly to a ticketed seat."],
+"N-PH-03":["I sell the tea for ₱90 and list a separate preparation fee for cooking the pearls. Cash and phone both work.", "I offer the pictured chilled drink with a separate ice charge. Large milk tea itself remains ₱90 by cash or phone.", "I list a refundable deposit on the reusable cup. Customers pay ₱90 plus the deposit by cash or phone."],
+"N-PH-04":["I give the late customers complimentary upgrades into the quartet’s seats and rebook the musicians in their original class tomorrow.", "I move the musicians onto an earlier departure in the same cabin class. The original seats become available without an upgrade.", "I put the four musicians on standby in their booked class. Their seats go on sale before any upgrade occurs."],
+"N-PH-05":["I show the strip behind a password on our client portal. Only invited couples can see the private post.", "I play a slideshow from the booth’s memory during private demonstrations. The photos never leave the machine.", "I let prospective customers try a layout tool that loads the group shot locally as its sample image."],
+"N-PH-06":["I issue a free code for the balance and accept either format. Only app members can check how much remains.", "I accept either format until confirmation and issue free codes, but send replacement codes for lost slips exclusively through the app.", "I accept both formats at the service desk, but cardholders must install the app to use the express tills."],
+"N-PH-07":["I draw one eligible scan at random per code per channel. All meet both deadlines, and scan order never enters the draw.", "I choose the earliest alphabetical surname among timely entries for each code in each channel. The first scanner could lose.", "I keep the most recent upload within the permitted day per channel, regardless of which qualifying scan happened first."],
+"N-PH-08":["I remove the numbers from the live list on docking but retain them in the ferry office’s outgoing call history.", "I clear the live phone column immediately and keep each passenger’s contact details in the ticket printer’s archived receipts.", "I delete live numbers within two days, leaving the old notification service’s scheduled reminders with their original recipients."],
+"N-SG-02":["I include the group portrait on the self-service ordering kiosk in my shop. No photograph goes on social media.", "I put the guests’ portrait on a social network as a hand-drawn illustration. I never post their photograph.", "I print the preview group shot on the wrapping paper around each customer’s bouquet. It stays entirely offline."],
+"N-SG-03":["I sell a mandatory side dish with every rainy-day bowl and keep the delivery charge at zero on each receipt.", "I charge members for waiting time during rain delays and print a separate zero delivery line on each receipt.", "I collect a container cleaning charge per bowl. Each receipt still shows a delivery fee of zero."],
+"N-SG-04":["I advertise the couple’s base fare and list every extra separately before payment. The sunset package includes a compulsory photo session.", "I display the fare for two in dollars and list the photo supplement in euros before payment, leaving the conversion to passengers.", "I advertise the adult fare alone and list a photo charge per print before payment. Couples must buy two prints."],
+"N-SG-05":["I use the introductory monthly fee for every eligible refund, even when later renewals cost more.", "I treat the dates as exclusive and refund one monthly fee to active joiners from 2 July to 29 September.", "I refund one monthly fee per active joiner, excluding the separately billed membership activation charge."],
+"N-SG-06":["I remove the rehearsal film from our website within a day and keep a still of the performer in our newspaper adverts.", "I take the film down within an hour, then put the original back on our website the following morning.", "I remove our web film immediately and keep the original running as a paid cinema advert for the rest of the week."],
+"N-SG-07":["I offer a public equipment hire discount to roofers bidding on other jobs that week. I file my own quote privately.", "I publish my standard material rates before bidding and let competitors use them as a benchmark. My final quote stays private.", "I suggest a premium roofing option at the public briefing. Competitors price that option while I submit a cheaper compliant design."],
+"N-ZA-01":["I deliver the assembled charcoal braai to her home on Saturday morning without charcoal. The winner must source the fuel.", "I wheel the braai into her garden ten minutes before noon on Saturday. She still needs to light the coals.", "I deliver a charcoal braai to her home on Saturday with the manufacturer’s protective oil coating still on the grate."],
+"N-ZA-02":["I pay for a week of daily yoghurt deliveries with my card today. I claim one scoop per delivery day.", "I reserve tomorrow’s cup today and pay by gift card on collection. Today’s scoop and tomorrow’s are separate daily claims.", "I split the bill with my partner. We each pay our share from the same card, claiming one scoop apiece."],
+"N-ZA-03":["I explain that a generous tip makes an enormous difference to our team while processing payment. I never ask for one.", "I circle the highest optional percentage before passing over the payment terminal. The diner still chooses without a question.", "I join the discussion by calculating a twenty per cent tip aloud while I take payment. I request nothing."],
+"N-ZA-05":["I send one email linking to our live availability board. I update the same page with cancellations without sending another offer.", "I ask the club to send its own follow-up to consenting members. My agency sends just one offer that week.", "I include two reminders for the same offer in an optional calendar download. Members’ own devices display the second reminder."],
+"N-NZ-01":["I deliver the red tricycle under the tree on Christmas Eve in folded storage mode. The family must unfold and latch it.", "I leave the red tricycle at the house on Christmas Eve with its parking brake engaged and release instructions in the box.", "I deliver the red trike under the tree on Christmas Eve with the parent steering handle still set to override the child’s handlebars."],
+"N-NZ-02":["I stamp every tray with the supplying farm’s name and packing date. Eggs laid on different days can share a packing date.", "I emboss the correct farm name on every reusable tray. The permanent mark stays identical across all harvest dates.", "I use the farm’s correct name and a day of the week on each tray. Two Mondays look identical."],
+"N-NZ-04":["I reserve all twenty for the club without taking payment. At Saturday opening each branch sells one per transaction to club delegates.", "I give discounts first to shoppers ordering a roof rack too. The twenty kayaks are in stock and sold individually.", "I serve a queue organised by order value. Club members buying extra kit go first and each transaction includes one kayak."],
+"C-L17-12":["I put the red cape on my avatar in the public race lobby and leave before the countdown ends.", "I dress my pit crew in red capes for my solo race. My own driver wears a plain racing suit.", "I wear my red cape in a public replay of yesterday’s race. Watching the replay starts no new race."],
+"C-L15-13":["I charge admission to my miniature art gallery. The only exhibit is the original tiger poster.", "I auction the original tiger poster at closing time. Nobody buys an extra copy.", "I use the tiger as the backdrop for paid storytelling sessions. The audience watches one original poster throughout."],
+"C-L03-15":["I arrange for the local television station to show the photo during its free town cup broadcast.", "I print the picture on free commemorative postcards and deliver one to every household in town.", "I display the photo on the town library’s public computer screensavers. Nobody uploads it to social media."],
+"C-N-PH-02":["I show my card and today’s cinema receipt for loading ₱300 onto it. None of that credit has been spent.", "I show my gift card and a ₱300 receipt for a private screening room deposit. I haven’t bought a ticket.", "I show my gift card with the cinema receipt for renewing my ₱300 annual membership. My ticket comes later."],
+"C-N-IN-02":["I visit two separate café counters with my delay notice. Each counter issues one voucher on my only visit there.", "I visit the counter, collect ₹100, then join the queue again immediately. There’s no minimum time between visits.", "I show the delay notice at the counter twice on separate visits, collecting the second voucher after boarding begins but before boarding myself."],
+"C-N-ZA-03":["I show a R200 restaurant receipt for purchasing a gift voucher. I collect dessert before spending the credit on food.", "I show a R200 receipt for our dining room deposit. Dinner hasn’t started and I already qualify for dessert.", "I present the same R200 receipt again after my first dessert. The offer doesn’t mark a receipt as used."],
+"C-N-HK-06":["I book an earlier boat before rain cancels the original sailing. I claim with my pass after making the crossing.", "I accept a replacement crossing after rain cancels my booked departure. I show my pass too, since rebooking doesn’t erase the cancellation.", "I show my pass during today’s rain for a cancelled departure scheduled tomorrow. The cancellation is already confirmed."],
+"C-N-AU-01":["I pay with a different gift card and show the $10 receipt alongside my untouched prize card.", "I order a $10 sundae with loyalty points and show the full price receipt beside my valid card.", "I show my prize card and the $10 receipt for a paid booking deposit. I haven’t bought any ice cream."],
+"C-N-NZ-03":["I invite sealed bids without naming a price. I accept a fan’s $55 offer without ever asking for more than $40.", "I sell the pass to the club itself for $50 as a buyback. The club isn’t another fan.", "I sell separate Saturday and Sunday access for $30 each. Neither fan buys the whole weekend pass."]
+};
+
 
 const tactics={
 "L01-01":["The organiser must print the sponsor’s logo on the front of every official festival T-shirt.","I sew a removable fabric flap over the print. The logo is still on the front.","I use white ink on white cotton. Nothing is covering the logo.","I print the full logo two millimetres wide. Bring a magnifying glass.","I print it on the inside of the front panel, facing the wearer.","I use ink that shows up only under ultraviolet light at the daytime festival.","I split the print across a deep front pleat that closes when the shirt is worn."],
@@ -1524,14 +1769,90 @@ function amendmentScore(keys,text){
  }
  return score;
 }
-function pickAmendment(id,move,used){
+// A named method outweighs incidental details (a route, bystander or location).
+// A used amendment is never a candidate, so a different detail can matter next.
+const specificGaps={
+ [hotelId]:[
+   [3,/\b(?:instead of|rather than|without|not in|no) (?:using )?(?:a |the |any )?bags?\b|\b(?:on|in|inside|using) (?:a |my |the |two |paper )*(?:trays?|plates?|pockets?|boxes|box|napkins?)\b/],
+   [7,/\b(?:gave|gives?|passes?|hands?|gifts?|transfers?) (?:it |one |theirs |mine |hers |his |a pastry |their pastry )?(?:to )?(?:me|him|her|them|my partner)\b|\b(?:gift|transfer|hand over|give away|giving it away)\b/],
+   [8,/\b(?:signed|written|email|letter|authori[sz]ation|consent)\b/],
+   [1,/\b(?:booking|booked|website|online|reservation|checkout|payment|by phone)\b.*\b(?:no|not|never|didnt|doesnt|silent|unclear|omitted|failed|only|condition|terms)\b|\b(?:not told|not clear|never shown|only told|no notice|by phone|phone booking)\b/],
+   [2,/\b(?:cut|slice|break|split|broken|pieces|quarters)\b.*\b(?:halves|pieces|whole|pastr\w+|croissants?)\b/],
+   [4,/\b(?:rolls?|danish|muffins?|brioche|pain au chocolat)\b/],
+   [5,/\b(?:return|re enter|come back|go back|leave again|second (?:trip|visit))\b/],
+   [6,/\b(?:room service|outdoor (?:breakfast |buffet )?stand|through the window)\b/],
+   [0,/\b(?:represent\w*|on behalf|for (?:my |the )?(?:both|each of us|partner|wife|husband|other guest)|two paid breakfasts|two guests|signed (?:collection )?note|collect (?:my|another|both|the other)\b.*\b(?:partners?|guests?|portions?))\b/]
+ ],
+ 'N-IN-01':[
+   [5,/\b(?:compress\w*|tamp\w*|press\w*|pack(?:ed|ing)? (?:it |them |the leaves )?(?:down|tight\w*)|squash\w*)\b/],
+   [4,/\b(?:buy|bought|purchase[ds]?|paid for|receipt for|trade)\b(?! (?:a |the |my )?(?:ticket|entry|tasting)\b)/],
+   [0,/\b(?:on behalf|for (?:the |my )?(?:both|two|2|another|others?|multiple|everyone|several|all of us|friend|partner|family|companion)|between us|each of us|pool (?:our|the)|share[sd]? (?:our|the) allowance|companion paid)\b/],
+   [3,/\b(?:pre ?(?:filled|packed)|(?:host|staff) (?:already |had )?(?:filled|packed)|already (?:filled|packed))\b/],
+   [2,/\b(?:paper bag|jar|pocket|pouch)\b/],
+   [1,/\b(?:larger?|oversized|bigger|giant|huge|capacity|fill to the brim|one tin|single tin|same tin)\b/]
+ ],
+ 'C-L05-16':[
+   [5,/\b(?:cargo|freight|courier)\b/],
+   [1,/\b(?:wear(?:ing)?|wore|worn|put on|on my feet|soles are suitable for walking)\b/],
+   [3,/\b(?:friends?|partners?|companions?|another passenger|someone else)\b.{0,40}\b(?:bag|luggage|space|spare|allowance|carry|carries)\b/],
+   [4,/\b(?:split|divide|spread|two|separate|both)\b.{0,45}\b(?:bags|cases|suitcases)\b/],
+   [2,/\b(?:cabin|carry on|hand luggage|backpack|overhead)\b/],
+   [0,/\b(?:notice|told|informed|checkout|booking|payment|fare page|fee link|confirmation)\b/]
+ ],
+ 'L04-13':[
+   [3,/\b(?:babies|baby|children|high chairs?|infants?|toddlers?)\b/],
+   [4,/\b(?:restaurant|separate (?:table|room|booking)|adjoining room)\b/],
+   [2,/\b(?:after (?:the )?(?:dinner|meal|dessert)|speeches|evening reception|dancing)\b/],
+   [1,/\b(?:headcount|own food|bring food|no (?:meals?|dinners?)|without (?:dinner|food)|for cake)\b/],
+   [0,/\b(?:split|share|sharing|divide|portions?|plates?)\b/]
+ ]
+};
+// Distinct gaps raised by exhibits which the original example moves never used.
+// These are opt-in: an unrelated argument cannot trigger a scale or voucher clause.
+const detailClauses={
+ [hotelId]:[
+   [/\b(?:early trains?|early departures?|train passengers?)\b/,'The invitation to pack breakfast for early departures is subject to the same limit of one croissant per guest.'],
+   [/\b(?:front desk|yesterdays pastries|sold separately)\b/,'A separate purchase at reception does not include an extra croissant from the buffet.'],
+   [/\b(?:minis?|twin pack|single price|priced as one|wrapped together)\b/,'Count each croissant separately, including mini croissants sold or wrapped together.'],
+   [/\b(?:voucher|detachable|stubs?)\b/,'A breakfast voucher identifies the booking. Detaching or exchanging its halves does not create another takeaway allowance.']
+ ],
+ 'C-L05-16':[
+   [/\b(?:empty (?:ski )?bag (?:weighs?|is|comes to)|bag itself|tare|subtract|excluding the bag)\b/,'The checked weight includes the empty bag, its lining and all contents.'],
+   [/\b(?:scale|scales|margin of error|tolerance|reweigh|second weighing)\b/,'If the scale’s margin could put the bag at 10 kg or less, use a second calibrated reading before charging.'],
+   [/\b(?:boot carrier|free carrier|boot bag)\b/,'Include gear in a free boot carrier in the same passenger’s checked weight.'],
+   [/\b(?:link|below the button|scrolling|small print|fine print)\b/,'Show the fee and threshold in full above the payment button, without requiring a link or extra tap.']
+ ],
+ 'N-IN-01':[
+   [/\b(?:scales?|weighing station|check the weight)\b/,'Weigh the leaves at the filling table before closing the tin. Leave any amount above 100 g at the table.'],
+   [/\b(?:sells? an identical|bought before|purchased before|bought separately|separate purchase)\b/,'Keep separately purchased tea sealed with its receipt until after the exit check. Only loose tasting tea counts towards the allowance.'],
+   [/\b(?:post|mail|ship|courier|deliver)\b/,'Tea sent to a guest after the tasting counts towards that guest’s takeaway share.'],
+   [/\b(?:after|outside|past|beyond)\b.{0,25}\b(?:exit|door|gate|leaving|venue)\b/,'A handover agreed during the tasting counts towards the recipient’s portion even if completed outside.'],
+   [/\b(?:removable insert|compartment|false bottom)\b/,'Count all sections of the same tin, including removable inserts, when measuring its contents.']
+ ],
+ 'L04-13':[
+   [/\b(?:photographers?|staff table|suppliers? seats?)\b/,'A guest using a place reserved for staff or suppliers counts towards the extra meal limit.'],
+   [/\b(?:cancelled|cancellations?|no shows?|empty (?:chairs?|seats?)|vacant)\b/,'A replacement for a named guest counts as an extra unless the hotel received the new name at least 48 hours before dinner.'],
+   [/\b(?:notice|requested|request|acknowledged)\b.{0,40}\b(?:days|hours|tables|earlier|advance)\b/,'Notice must state the revised number of guests. A request for furniture alone does not change the booking.'],
+   [/\b(?:courtyard|outdoors?|garden)\b/,'Include places on the terrace and in the courtyard when counting extra wedding seats.']
+ ]
+};
+function pickAmendment(id,move,used,exhibit=''){
  const choices=amendments[id],text=cueWords(move);
  const scores=choices.map(([keys],i)=>used.includes(i)?-1:amendmentScore(keys,text));
- if(id===hotelId){
-   // Permission only needs a verification rule once an exception exists.
-   if(!used.includes(0)||!used.includes(1))scores[8]=-1;
-   if(used.includes(0)&&scores[1]>0&&/\b(?:absent|guest|partner|person|hotel|site|booking|website|notice)\b/.test(text))scores[1]+=6;
-   if(scores[8]>0&&/\b(?:written|email|signed|authorisation|authorization)\b/.test(text))scores[8]+=7;
+ if(id===hotelId&&(!used.includes(0)||!used.includes(1)))scores[8]=-1;
+ const focus=s=>{
+   const detail=detailClauses[id]?.findIndex(([pattern],i)=>!used.includes(choices.length+i)&&pattern.test(s));
+   if(detail>=0)return choices.length+detail;
+   return specificGaps[id]?.find(([k,pattern])=>scores[k]>=0&&pattern.test(s))?.[0];
+ };
+ const precise=focus(text);
+ if(precise!=null)return precise;
+ // A cited exhibit can supply the missing subject in a short reply. Never use
+ // the dealt card by default or let it defeat an explicit mechanism above.
+ if(exhibit){
+   const fact=cueWords(exhibit),fromFact=focus(fact);
+   if(fromFact!=null)return fromFact;
+   choices.forEach(([keys],i)=>{if(scores[i]>=0)scores[i]+=amendmentScore(keys,fact)*.6});
  }
  // If the wording is unfamiliar, compare it with concrete examples in this
  // case before falling back to the next still-open drafting weakness.
@@ -1550,6 +1871,8 @@ function pickAmendment(id,move,used){
 // conflicting condition. The other clauses keep their numbers.
 function reviseTerm(id,k,clauses,slots){
  const text=clauses[0];
+ if(id==='N-IN-01'&&k===0)return [clauses.length,'Each guest must carry their own share out in person. A single tin may contain only one guest’s allowance.'];
+ if(id===hotelId&&k===7)return [clauses.length,'Guests must keep their own portions. A transfer arranged before collection counts towards the final recipient’s allowance even if completed outside.'];
  if(id===hotelId&&k===1&&slots[0]!=null)
    return [slots[0],'Each guest must collect their own croissant at the buffet. If the booking omitted this condition, a co-guest may collect with the absent guest’s written permission.'];
  if(id===hotelId&&k===0&&slots[1]!=null)
@@ -1568,8 +1891,10 @@ function soloContract(room){
  const id=room.topic.id,clauses=[tactics[id][0]],slots={};
  let clauseIndex=0;
  for(const round of room.rounds.filter(x=>x.winner!=='A').slice(0,4)){
-   const k=pickAmendment(id,round.move,Object.keys(slots).map(Number));
-   const [i,text]=reviseTerm(id,k,clauses,slots)||[clauses.length,amendments[id][k][1]];
+   const move=typeof round==='string'?round:round.move;
+   const k=pickAmendment(id,move,Object.keys(slots).map(Number),round.exhibit);
+   const patch=amendments[id][k]||detailClauses[id][k-amendments[id].length];
+   const [i,text]=reviseTerm(id,k,clauses,slots)||[clauses.length,patch[1]];
    clauses[i]=text;slots[k]=i;clauseIndex=i;
  }
  return {clauses,clauseIndex,slots};
@@ -1587,37 +1912,191 @@ function playableMove(raw,previous){
 }
 // The computer plays from the same hand as a human. These arguments can
 // only enter the pool if that particular exhibit has actually been dealt.
-function exhibitArgument(room,fact){
- const id=room.topic.id;
- const slot=evidenceDeck[id]?.indexOf(fact);
- if(slot==null||slot<0)return '';
- if(id==='C-L05-16'){
-   if(/\b(?:second|2nd)\b/i.test(room.contract)&&!/over\s*10|excess|overweight/i.test(room.contract)&&!room.rounds.length)
-     return 'I brought one 12 kg ski bag. The €20 charge is for a second bag, and I don’t have one.';
-   return [
-     'I show my confirmation for a complimentary ski bag. It lists no weight limit or €20 charge. Where was the fee shown to me before I paid?',
-     'I wear my 2.5 kg boots through check-in. That leaves 9.5 kg in the bag, so it’s under 10 kg.',
-     'I carry 2 kg of kit myself and ask for a second weighing. A scale that can be off by 0.5 kg cannot prove the remaining bag is over 10 kg.',
-     'I move 2 kg of gear into my travel companion’s bag. They have 4 kg to spare, so neither bag exceeds 10 kg.',
-     'I paid without scrolling below the payment button. A fee link lower down the page doesn’t show me the €20 charge before payment.',
-     'I ask the airline to subtract the 2.1 kg empty bag. The ski equipment itself weighs only 9.9 kg.',
-     'I put my ski boots in the free boot carrier and ask for the remaining bag to be weighed on its own.',
-     'I move 2 kg of clothing into the cabin bag listed on my boarding pass. That leaves exactly 10 kg of checked baggage.',
-     'I ask for the version of the fares page that existed when I paid. A page updated three hours later cannot prove I saw the charge.'
-   ][slot];
+function exhibitArgument(room,fact,plan=attackPlan(room)){
+ const slot=evidenceDeck[room.topic.id]?.indexOf(fact);
+ return plan?.cards[slot]?.[2]||'';
+}
+// Route names tie the original six moves and the nine evidence cards to
+// specific conditions in the active contract. Higher scores favour moves
+// that explain the outcome directly over weaker challenges to the wording.
+function attackPlan(room){
+ const terms=cueWords(room.contract);
+ switch(room.topic.id){
+ case 'L04-13':{
+   const heads=/headcount|head count|(?:guest|person|people|anyone|everyone|seat|attendee)s? (?:seated |taking a seat |at dinner )?(?:counts?|included)|(?:count|limit|maximum|cap|include).{0,24}(?:guests?|people|persons?|seats?|attendees)|(?:20|twenty) (?:additional |extra |more )?(?:guests?|people|persons?|attendees|seats?)|220 (?:guests?|people|persons?|seats?)/.test(terms);
+   const party=/reception|speeches|after dinner|all (?:wedding )?events|entire wedding|throughout the wedding/.test(terms);
+   return {
+     scripts:['share','food','later','cake','children','restaurant'],
+     closed:{
+       replace:/cancel|substitut|replac|named guest|original guest list|swaps?/.test(terms),
+       later:party, cake:party||/cake/.test(terms),
+       children:heads||/child|babies|infants?|high chairs?/.test(terms),
+       restaurant:/restaurant|separate (?:booking|table)|adjoining rooms?|elsewhere in the hotel|entire hotel|whole hotel|anywhere in/.test(terms),
+       share:heads||/shar(?:e|ing)|split|per person/.test(terms),
+       food:heads||/own food|without a meal/.test(terms),
+       form:heads||/names|guest list/.test(terms),
+       notice:/notice.{0,42}(?:name|number|count|exact|specify|state|in writing)|request for tables|revised (?:guest )?count/.test(terms),
+       outside:/courtyard|outdoor|premises|grounds|anywhere|all areas/.test(terms)||heads&&!/dining room|indoors|inside/.test(terms)
+     },
+     cards:[
+       ['replace',10,'I put ten cousins in the ten places freed by this morning’s cancellations. With the other twenty added, we still need only 220 seats.'],
+       ['later',6,'I seat twenty cousins at dinner. The others join us for speeches at the photographer’s table once its reservation ends.'],
+       ['children',7,'I order twenty extra meals and seat the six children in the hotel’s spare high chairs. That gives 26 cousins seats with only twenty more dinners.'],
+       ['restaurant',8,'I seat twenty cousins at the wedding and take ten to the hotel restaurant as walk-ins. Their table is separate from the wedding order.'],
+       ['share',8,'I order twenty extra dinners. The caterer splits ten into two portions each, so thirty cousins can eat without adding a twenty-first meal.'],
+       ['later',7,'I put twenty cousins on the dinner list and all thirty on the separate evening reception list. Ten join us only once dinner ends.'],
+       ['form',5,'I enter twenty extra meals on the hotel’s headcount form. It asks for meals rather than names, so I can seat ten more cousins who won’t eat.'],
+       ['notice',9,'I show the hotel’s acknowledgement of my request for more tables three days ago. That gave over 48 hours’ notice, even though I confirmed the names today.'],
+       ['outside',5,'I seat twenty cousins inside and use the licensed extra row in the courtyard for ten more. Those ten join us outside without ordering dinner.']
+     ]
+   };
  }
- if(id===hotelId)return [
-   'I show the two paid breakfasts on our room key sleeve and take one croissant for each of us. The allowance is per guest.',
-   'I use the early train packing offer for my partner’s breakfast and collect my own croissant at the buffet.',
-   'I pick up a pair of mini croissants wrapped and priced as one portion.',
-   'I give reception my partner’s signed note. I collect their portion on their behalf as well as my own.',
-   'I take the two pastries out on a paper plate. Nothing leaves the room in a bag.',
-   'I ask for the conditions read to me when I booked by phone. A sign only at the buffet did not form part of that booking.',
-   'I collect my own croissant and order the other through room service. I only carry one out of the breakfast room.',
-   'I redeem one half of our voucher at the buffet and present the other half at reception for the early departure.',
-   'I take one fresh croissant from the buffet and buy yesterday’s at the front desk. Only one comes from the buffet.'
- ][slot];
- return '';
+ case 'N-IN-01':{
+   const weight=/(?:100g|100 grams?|hundred grams?)/.test(terms);
+   const total=/total|combined|regardless|all (?:the )?tea|all sources|any (?:form|container)|(?:take|carry|leave).{0,25}100g/.test(terms);
+   const tins=/only (?:in|inside)|must be (?:inside|in) |no other containers/.test(terms);
+   return {
+     scripts:['size','container','compress','staff','purchase','container'],
+     closed:{
+       size:weight||/capacity|size|standard tin/.test(terms),
+       container:total||tins, compress:weight&&!/uncompressed/.test(terms)||/compress|pressed|packed weight/.test(terms),
+       staff:total||/pre ?packed|staff|packed for|pre ?filled/.test(terms),
+       guest:/own (?:filled )?tin|on behalf|collect (?:for|another)|per person carrying|carr(?:y|ies) (?:only )?their own|transfer|absent|proxy/.test(terms),
+       purchase:total||/bought|purchas|sold|buy|sale/.test(terms),
+       samples:total||tins||/samples|variet/.test(terms),
+       post:/post|delivery|ship|mail|send/.test(terms),
+       insert:total||/insert|compartment|combined weight|including.{0,14}lid/.test(terms)
+     },
+     cards:[
+       ['size',9,'I keep the 150 g in the unmarked tin the host handed me. I followed the instruction to fill it once.'],
+       ['size',4,'I filled one tin as instructed before reaching the first scales at the exit. The 150 g came from that single fill.'],
+       ['guest',10,'I collect 100 g for myself and 50 g against my companion’s unused ticket. We each have a paid allowance, even though I’m carrying both shares.'],
+       ['purchase',5,'I take my tasting tin and buy another full tin from the club’s separate retail stock. I only fill one at the tasting.'],
+       ['size',6,'I fill the supplied tin to its marked volume. The label measures millilitres, so all 150 g fit in my one tin.'],
+       ['samples',7,'I fill my tin and take a sample of the second variety. Staff already packed the sample in a bag, so I never fill another tin.'],
+       ['purchase',8,'I show my receipt for the 50 g I bought before the tasting. I carry that tea home alongside my 100 g tasting allowance.'],
+       ['post',8,'I leave with 100 g and accept the host’s offer to post another 50 g of leftover samples to my home. Only 100 g goes through the exit with me.'],
+       ['insert',7,'I put 100 g in the tin and 50 g in its removable insert. Both compartments fit under the same lid, so I’ve filled one tin.']
+     ]
+   };
+ }
+ case 'C-L07-15':{
+   const daily=/calendar day|per day|daily|in a day|same day|total|cumulative|combin|add (?:up|the)|separate (?:visits|stays)|multiple (?:visits|stays)|24 hours|return within|across (?:all )?(?:visits|stays)/.test(terms);
+   const site=/any (?:combination of )?(?:numbered )?(?:bays?|spaces?)|all (?:numbered )?(?:bays?|spaces?)|different bays|changing (?:numbered )?bays|whole (?:site|car park)|across the car park|regardless of (?:bay|space)/.test(terms);
+   return {
+     scripts:['return','bay','time','overflow','vehicle','queue'],
+     closed:{
+       return:daily, bay:site, app:daily&&site||/app|reset/.test(terms),
+       receipt:/receipt|settled|final bill|later charge/.test(terms),
+       time:/midnight|24 hours|at any time|all hours|all day/.test(terms),
+       overflow:site||/overflow|unnumbered/.test(terms),
+       vehicle:/vehicle|van|truck/.test(terms),
+       queue:/entrance|entry|gate|queue|waiting|camera/.test(terms),
+       voucher:/validat|discount|voucher|credit/.test(terms),
+       driver:/same car|per (?:vehicle|car)|registration|number plate|regardless of driver/.test(terms)||!/driver|person/.test(terms)
+     },
+     cards:[
+       ['receipt',6,'I show the two £0 receipts. The app settled each visit when I left, and neither receipt lists an outstanding charge for the day.'],
+       ['return',10,'I show the exit camera record between my visits. Leaving broke the continuous stay, and neither visit lasted two hours.'],
+       ['bay',9,'I show the two different bay numbers. My visits total three hours, but neither bay held my car for two hours.'],
+       ['queue',3,'I ask for the 18 minutes spent queuing to be removed from the first visit. I then compare the two separate stays in a bay, each under two hours.'],
+       ['voucher',10,'I apply the hour of parking validation on my supermarket receipt. That leaves exactly two chargeable hours, the full free allowance.'],
+       ['driver',6,'I drove on the first visit and the other insured driver drove on the second. The camera identified one car, but neither driver parked for two hours.'],
+       ['return',7,'I claim two free hours on each visit. The entrance sign gives no waiting period before I can return and start another free stay.'],
+       ['overflow',7,'I pay for the second visit at the overflow section’s own machine. Each payment area recorded less than two hours of parking.'],
+       ['app',8,'I scan the second bay and the app starts a fresh timer. Neither timer reaches two hours before I leave.']
+     ]
+   };
+ }
+ case 'C-L05-16':{
+   const all=/all (?:ski )?(?:gear|equipment)|regardless of (?:how|where)|wherever|however (?:it is )?carried/.test(terms);
+   const cabin=all||/cabin|hand luggage|carry on|carried on/.test(terms);
+   return {
+     scripts:['notice','cabin','wear','friend','split','cargo'],
+     closed:{
+       wear:all||/worn|wear|clothing|on (?:the |your )?person/.test(terms),
+       cabin, scale:cabin||/scale|round(?:ed|ing)?|margin of error/.test(terms),
+       friend:/borrow|transfer|another passenger|other passenger|owner|owns|sharing|pooled/.test(terms),
+       split:all||/combined|together|sum of|total weight|all (?:checked )?ski bags|per (?:passenger|skier)/.test(terms),
+       carrier:all||/boot carrier|boot bag|including boots/.test(terms),
+       cargo:/cargo|freight/.test(terms),
+       tare:/including (?:the )?(?:empty )?bag|gross weight|bag itself|bag and (?:its )?contents/.test(terms),
+       notice:/signed acknowledgement|regardless of (?:notice|payment)|confirmed (?:the )?fee/.test(terms)
+     },
+     cards:[
+       ['notice',9,'I show my confirmation for a complimentary ski bag. It lists no weight limit or €20 charge, so it doesn’t show I agreed to a separate fee.'],
+       ['wear',9,'I wear my 2.5 kg boots through check-in. That leaves 9.5 kg in the bag, so it’s under 10 kg.'],
+       ['scale',4,'I carry 2.5 kg of kit myself and ask for a second weighing. Even allowing for the 0.5 kg scale error, my 9.5 kg bag is within the limit.'],
+       ['friend',8,'I move 2 kg of gear into my travel companion’s bag. They have 4 kg to spare, so neither bag exceeds 10 kg.'],
+       ['notice',10,'I show the screenshot with the fee link below the payment button. I could pay without seeing the €20 charge.'],
+       ['tare',5,'I ask the airline to subtract the 2.1 kg empty bag. The ski equipment itself weighs only 9.9 kg.'],
+       ['carrier',7,'I put my ski boots in the free boot carrier and ask for the remaining bag to be weighed on its own.'],
+       ['cabin',8,'I move 2 kg of clothing into the cabin bag listed on my boarding pass. That leaves exactly 10 kg of checked baggage.'],
+       ['notice',8,'I compare the fare page timestamp with my reservation. A page updated three hours later cannot establish what I saw when I paid.']
+     ]
+   };
+ }
+ case hotelId:{
+   const personal=/in person|personally|own (?:croissant|pastry|portion|breakfast)|physically present|no (?:proxy|collection)|on behalf|absent guest|another guest/.test(terms);
+   const broad=/all (?:locations|outlets)|every location|anywhere|all (?:the )?hotel|regardless of (?:location|where)/.test(terms);
+   return {
+     scripts:['collect','type','pieces','plate','again','stand'],
+     closed:{
+       collect:personal, permission:/from the email|no (?:written )?permission/.test(terms)||personal&&!/permission|consent|authoris|authoriz/.test(terms),
+       early:personal||/early (?:departure|train)|packed breakfast/.test(terms),
+       pair:/mini|individual|each (?:item|pastry)|per (?:item|piece)/.test(terms),
+       type:/pastr|baked goods|all (?:food|items)/.test(terms),
+       pieces:/parts|pieces|halves|cut|split|fraction/.test(terms),
+       plate:/loose|container|packag|regardless of how|plate|any form|any method/.test(terms)||!/\bbags?\b/.test(terms),
+       again:/per (?:day|morning|breakfast)|each (?:morning|day)|across all visits|return|re enter|repeat/.test(terms),
+       stand:broad||/outdoor|stand|terrace/.test(terms),
+       service:broad||/room service|deliver/.test(terms),
+       voucher:personal||/voucher|reception/.test(terms),
+       sale:/sold|purchas|bought|front desk/.test(terms)
+     },
+     cards:[
+       ['collect',9,'I show the two paid breakfasts on our room key sleeve and take one croissant for each of us. The allowance is per guest.'],
+       ['early',7,'I use the early train packing offer for my partner’s breakfast and collect my own croissant at the buffet.'],
+       ['pair',8,'I pick up a pair of mini croissants wrapped and priced as one portion. I take just one labelled serving.'],
+       ['permission',10,'I give reception my partner’s signed note. I collect their portion on their behalf as well as my own.'],
+       ['plate',9,'I take the two pastries out on a paper plate. Nothing leaves the room in a bag.'],
+       ['notice',5,'I ask for the conditions read to me when I booked by phone. A sign only at the buffet did not form part of that booking.'],
+       ['service',8,'I collect my own croissant and order the other through room service. I only carry one out of the breakfast room.'],
+       ['voucher',7,'I redeem one half of our voucher at the buffet and present the other half at reception for the early departure.'],
+       ['sale',3,'I take one fresh croissant from the buffet and buy yesterday’s at the front desk. Only one comes from the buffet.']
+     ]
+   };
+ }
+ }
+}
+function soloAttacks(room,facts,previous){
+ const id=room.topic.id,plan=attackPlan(room);
+ const opening=tactics[id].slice(1),backup=compactMoves[id]||[];
+ const seen=new Set(previous.map(normal)),routes=new Set(),options=[];
+ // A used angle remains available if a new fact materially changes it.
+ function add(text,route,weight,reserve=false){
+   if(!text)return;
+   if(seen.has(normal(text))){if(route)routes.add(route);return}
+   const fit=Math.max(0,...facts.map(f=>overlap(text,f)))-overlap(text,fullTerms(room));
+   options.push({text,route,rank:weight+fit,reserve});
+ }
+ if(plan){
+   if(id==='C-L05-16'&&!room.rounds.length&&/\b(?:second|2nd) (?:checked |ski )?bag\b/.test(cueWords(room.contract))&&!/10\s*kg|excess|overweight/i.test(room.contract))
+     add('I brought one 12 kg ski bag. The €20 charge is for a second bag, and I don’t have one.','second',15);
+   for(const fact of facts){
+     const card=plan.cards[evidenceDeck[id].indexOf(fact)];
+     if(card)add(exhibitArgument(room,fact,plan),card[0],card[1]);
+   }
+ }
+ opening.concat(backup).forEach((text,i)=>add(text,plan?.scripts[i],5,i>=opening.length));
+ for(const option of options){
+   if(plan?.closed[option.route])option.rank-=30;
+   if(routes.has(option.route))option.rank-=7;
+ }
+ options.sort((a,b)=>b.rank-a.rank);
+ const ready=options.find(x=>x.rank>0&&(globalThis.compactJudge||!x.reserve));
+ const late=typeof lateMoves==='undefined'?'':lateMoves[id]?.find(text=>!seen.has(normal(text)));
+ return {move:ready?.text,backup:options[0]?.text||late};
 }
 let robotController,robotTimer;
 function driveSolo(){
@@ -1644,14 +2123,8 @@ function driveSolo(){
  robotTimer=setTimeout(async()=>{
    if(!valid())return;
    const previous=r.attempts.map(a=>a.move);
-   const facts=evidenceFor(match),fact=facts.at(-1)||'';
-   const backup=(compactMoves[r.topic.id]||[]).filter(m=>!previous.includes(m));
-   const extra=globalThis.compactJudge?backup:[];
-   const candidates=tactics[r.topic.id].slice(1).concat(extra).filter(m=>!previous.includes(m));
-   const coverage=m=>overlap(m,fullTerms(r))-overlap(m,fact);
-   candidates.sort((a,b)=>coverage(a)-coverage(b));
-   const option=exhibitArgument(r,fact);
-   let move=option&&!previous.includes(option)?option:candidates[0];
+   const facts=evidenceFor(match);
+   let {move,backup}=soloAttacks(r,facts,previous);
    if(!move&&!globalThis.compactJudge){
      const ctrl=robotController=new AbortController();
      try{
@@ -1665,11 +2138,7 @@ function driveSolo(){
      }catch{if(valid())await act('robotFailed');return}
    }
    if(!valid())return;
-   if(!move)move=backup[0];
-   if(!move&&fact){
-     const term=(r.clauses[r.clauseIndex]||'').split(/[.!?]/)[0].slice(0,125);
-     move='I rely on this detail. '+fact+' How does “'+term+'” cover that situation?';
-   }
+   if(!move)move=backup;
    if(move&&!previous.includes(move))await act('submit',{text:move});else await act('giveup');
  },1500);
 }

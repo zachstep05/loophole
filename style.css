@@ -550,7 +550,6 @@ body:has(#advance:not([hidden])){overflow:hidden}
 #modal .match-brief{padding:12px 16px;border-radius:12px}
 #modal .writer+.btn{margin-top:12px}
 @media(min-height:650px) and (min-width:641px),(min-height:735px) and (min-width:360px){
- .match>.match-brief{position:sticky;top:0;z-index:2}
  .match .play :is(button,textarea,summary){scroll-margin-top:clamp(150px,32svh,300px)}
 }
 @media(max-width:640px){
@@ -569,16 +568,12 @@ body:has(#advance:not([hidden])){overflow:hidden}
 .actor-name{display:block;max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
 .role-label{display:block;font:800 14px/1.3 var(--sans);margin-top:4px}
 .pickteam>span,.teamhd>div{min-width:0}
-.match-brief .positions{grid-template-columns:1fr;gap:4px}
-.match-brief .position,.match-brief .position p{font-size:15px;line-height:1.35;margin:0}
 .match .writer textarea{scroll-margin-bottom:100px}
 .play .turn .wait{margin:0}
 .play .turn .wait i{flex:none}
 @media(max-width:640px){
  .positions{grid-template-columns:1fr;gap:13px}
  .position p{font-size:16px;margin-top:2px}
- .match-brief .position,.match-brief .position p{font-size:14px}
- .match-brief .positions{gap:3px}
  .match .turn .wait{font-size:15px}
 }
 
@@ -614,9 +609,6 @@ body:has(#advance:not([hidden])){overflow:hidden}
 .role-aim{display:block;margin-top:10px;text-wrap:pretty;font:400 16px/1.38 var(--sans)}
 .ending.by-A,.ending.by-B,.by-A.message,.by-B.message{background:var(--side);color:var(--ink)}
 .message.by-A b,.message.by-B b{color:inherit}
-.match-brief .brief-intro{font-size:15px;line-height:1.35;margin:0 0 10px;text-wrap:pretty}
-.match-brief .position{padding:8px 12px;border-radius:9px;text-wrap:pretty}
-.match-brief .positions{gap:6px}
 .match-rule,.match-brief .match-rule{font-size:13px;line-height:1.4;margin-top:9px}
 .match-rule span{font-weight:700;white-space:nowrap;margin-right:4px}
 .match>.match-brief{margin-bottom:15px}
@@ -629,14 +621,14 @@ body:has(#advance:not([hidden])){overflow:hidden}
 .match .play .writer{margin-top:5px}
 .match .play textarea{padding:10px 13px;line-height:1.35}
 
-/* Earlier rounds scroll independently of the reply and the pinned summary. */
-.exchange{
- max-height:clamp(164px,calc(100svh - 485px),470px);overflow-y:auto;overflow-anchor:none;
- scroll-padding:8px;scrollbar-width:thin;scrollbar-color:#192d4540 transparent;
- margin-bottom:15px;padding:2px 6px 3px 0;overscroll-behavior-y:contain
+/* One page scrolls from the first clause through the current reply. */
+.exchange{margin-bottom:15px;padding:2px 0 3px}
+.playing .match-head{position:sticky;top:0;z-index:3;background:var(--sky);padding-block:6px}
+.playing main{overflow-anchor:none}
+.playing .match>.match-brief{position:relative;top:auto}
+@media(min-height:850px) and (min-width:761px){
+ .playing .match>.match-brief{position:sticky;z-index:2;top:var(--turn-height,90px)}
 }
-.match:has(.play .writer) .exchange{max-height:clamp(144px,calc(100svh - 613px),400px)}
-.exchange:focus-visible{outline-offset:2px}
 .turn-message{width:fit-content;max-width:87%;overflow-wrap:anywhere}
 .turn-message.outgoing{margin-left:auto}
 .sender{display:block;margin:0 6px 4px;font-size:12.5px;font-weight:700;line-height:1.2}
@@ -664,11 +656,7 @@ body:has(#advance:not([hidden])){overflow:hidden}
  .illustrated-title{align-items:start}
  .brief-art{width:68px}
  .match>.match-brief{padding-block:12px}
- .match-brief .brief-intro{font-size:14px;margin-bottom:8px}
- .match-brief .position{padding:6px 9px}
  .match-brief .match-rule{font-size:12.5px;margin-top:7px}
- .exchange{max-height:clamp(154px,calc(100svh - 500px),370px)}
- .match:has(.play .writer) .exchange{max-height:clamp(136px,calc(100svh - 600px),315px)}
  .turn-message{max-width:93%}
  .bubble{padding:9px 12px 11px}
  .bubble p{font-size:16px}
@@ -678,24 +666,7 @@ body:has(#advance:not([hidden])){overflow:hidden}
  .hint-toggle{min-height:39px}
  .writer .between{min-height:39px}
 }
-@media(max-height:590px){.exchange{overscroll-behavior-y:auto}}
 
-/* Leave the dispute in view while the players exchange arguments. */
-.match-brief{position:relative}
-.match-brief>h3{padding-right:92px}
-.match-brief .brief-intro{margin-bottom:0}
-.case-details[open]{margin-top:10px}
-.case-details>summary{position:absolute;top:8px;right:26px;display:inline-flex;gap:5px;align-items:center;min-height:40px;padding:0 5px;list-style:none;cursor:pointer;font-weight:800;font-size:14px}
-.case-details>summary::-webkit-details-marker{display:none}
-.case-details>summary .icon{width:16px;height:16px;transition:transform .16s}
-.case-details[open]>summary .icon{transform:rotate(180deg)}
-.match:has(.case-details:not([open])):has(.play .writer) .exchange{max-height:clamp(160px,calc(100svh - 485px),460px)}
-@media(max-width:640px){
- .case-details>summary{top:3px;right:15px}
- .match-brief>h3{padding-right:84px}
-}
-@media(max-width:370px){.case-details>summary{right:10px}}
-#modal .case-details>summary{top:4px;right:11px}
 
 
 #pf-profile{
@@ -885,21 +856,16 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 .brief-art::before{background:linear-gradient(162deg,#ffd28d20,#ffb37b0d 52%,#263d5521)}
 .brief-art::after{mix-blend-mode:soft-light;opacity:.75;background-size:150px 150px;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' width='150' height='150' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.71' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h150v150H0z'/%3E%3C/svg%3E")}
 /* Goals and playable roles use the same two columns throughout a match. */
-.positions,.match-brief .positions,.role-stage .teams{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-.position,.match-brief .position:is(.side-A,.side-B),.role-stage :is(.pickteam,.team){border:1.5px solid var(--rim);background:var(--side);border-radius:14px;color:var(--ink);padding:16px;min-width:0}
+.positions,.role-stage .teams{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.position,.role-stage :is(.pickteam,.team){border:1.5px solid var(--rim);background:var(--side);border-radius:14px;color:var(--ink);padding:16px;min-width:0}
 .actor-name{font:600 26px/1.12 var(--serif);letter-spacing:-.03em}
-.position p,.match-brief .position p{display:block;margin-top:6px;font-size:16px;line-height:1.36;text-wrap:pretty}
+.position p{display:block;margin-top:6px;font-size:16px;line-height:1.36;text-wrap:pretty}
 .role-stage .pickteam.chosen,.role-stage .team.mine{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .role-stage .pickteam:not(.chosen):hover,.role-stage .team:not(.mine):hover{border-color:var(--ink)}
 .role-stage .teamhd{grid-template-columns:1fr}
 .role-stage .teamhd .btn{grid-column:1;width:100%;min-height:37px}
 .role-stage .actor-name{font-size:28px}
 .role-stage .role-aim,.role-stage .member{overflow-wrap:anywhere}
-.match-brief .positions{gap:9px}
-.match-brief .position:is(.side-A,.side-B){padding:10px 12px;border-radius:10px}
-.match-brief .actor-name{font-size:21px}
-.match-brief .role-label{margin-top:2px;font-size:13px}
-.match-brief .position p{font-size:15px;margin-top:4px}
 @media(max-width:760px){
  .home{--page:calc(100% - 32px)}
  .home #bar{padding:16px 0;gap:6px}
@@ -914,8 +880,8 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .room-banner .btn{flex:1;min-width:0;padding:10px 6px;font-size:15px;min-height:44px;gap:5px}
  .brief-art{width:25vw;aspect-ratio:1}
  .illustrated-title{flex-direction:row-reverse;gap:12px}
- .positions,.match-brief .positions,.role-stage .teams{gap:8px}
- .position,.match-brief .position:is(.side-A,.side-B),.role-stage :is(.pickteam,.team){padding:12px 10px;border-radius:12px}
+ .positions,.role-stage .teams{gap:8px}
+ .position,.role-stage :is(.pickteam,.team){padding:12px 10px;border-radius:12px}
  .position .actor-name,.role-stage .actor-name{font-size:clamp(20px,5.6vw,25px);padding:0}
  .role-label{font-size:13px}
  .position p,.role-stage .role-aim{font-size:14px;line-height:1.36}
@@ -925,10 +891,6 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .role-stage .pickteam,.role-stage .team{display:flex;flex-direction:column;justify-content:flex-start;gap:0}
  .role-stage .teamhd{width:100%;height:100%;grid-template-rows:1fr auto}
  .role-stage .team .roster{width:100%;font-size:13px}
- .match-brief .position:is(.side-A,.side-B){padding:9px}
- .match-brief .position p{font-size:13.5px}
- .match-brief .actor-name{font-size:19px}
- .match-brief .role-label{font-size:12px}
  .level-ticks button{font-size:17px}
 }
 @media(max-width:410px){
@@ -948,7 +910,7 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .position .actor-name,.role-stage .actor-name{font-size:19px}
 }
 @media(max-width:314px){
- .positions,.match-brief .positions,.role-stage .teams{grid-template-columns:1fr}
+ .positions,.role-stage .teams{grid-template-columns:1fr}
  .illustrated-title{flex-direction:column;align-items:stretch}
  .brief-art{width:100%;aspect-ratio:2.6}
 }
@@ -1079,7 +1041,6 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 @media(max-width:640px){
  .active-clauses{font-size:15px}
  .clause-options button{padding-inline:9px}
- .match:has(.clause-options) .exchange{max-height:clamp(145px,calc(100svh - 550px),330px)}
 }
 
 /* The two opening statements double as team selectors. */
@@ -1096,24 +1057,31 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 .role-stage .roster .member{margin:0;max-width:100%}
 .match-score{display:block;margin-top:4px;font:700 14px/1.3 var(--sans);font-variant-numeric:tabular-nums}
 .ended+.match-score,.identity strong+.match-score{font-size:18px}
-.draft-note,.past-evidence,#route-question{font-size:14px;line-height:1.36}
+.draft-note{font-size:14px;line-height:1.36}
 #word-count{font-size:13px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 #word-count.over{font-weight:850;color:var(--company-accent)}
 .writer #word-count+.hint-toggle{margin-left:auto}
 .exhibit{background:var(--client);color:var(--ink);padding:12px 15px;margin:8px 0 12px;border-radius:13px;font:500 16px/1.38 var(--sans);text-wrap:pretty}
-.exhibit strong{font-size:14px;font-weight:800;margin-right:6px}
-.past-evidence{margin-top:10px}
-.past-evidence ul{margin:5px 0 0;padding:0 0 0 1.2em}
-.past-evidence li+li{margin-top:4px}
-.match>.match-brief:has(details[open]){position:relative;top:auto}
-.routes{display:flex;flex-wrap:wrap;gap:6px}
-.routes button{border:1px solid var(--line);border-radius:9px;min-height:34px;padding:5px 12px;font-size:14px;font-weight:700}
-.routes [aria-pressed=true]{background:var(--client);border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink)}
-.routes button:hover{border-color:var(--ink)}
-#route-question{margin:7px 0 0;min-height:1.4em;text-wrap:pretty}
-.match:has(.case-details:not([open])):has(.routes) .exchange{max-height:clamp(145px,calc(100svh - 690px),360px)}
+.exhibit>strong{display:block;font-size:13px;margin-bottom:2px}
+.exhibit.selected{box-shadow:inset 0 0 0 1.5px var(--client-accent)}
+.evidence-line{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.evidence-line span{overflow-wrap:anywhere}
+.evidence-line button{flex:none;padding:6px 13px;min-height:38px;border-radius:10px;font-size:14px;font-weight:800;background:var(--paper);border:1px solid var(--line)}
+.evidence-line button[aria-pressed=true]{border-color:var(--client-accent)}
+@media(hover:hover){.evidence-line button:hover{border-color:var(--ink)}}
+.earlier-evidence{margin:6px 0 -5px}
+.earlier-evidence summary{display:inline-flex;gap:5px;align-items:center;min-height:34px;cursor:pointer;list-style:none;font-size:14px;font-weight:750}
+.earlier-evidence summary::-webkit-details-marker{display:none}
+.earlier-evidence summary .icon{width:16px;height:16px}
+.earlier-evidence[open] summary .icon{transform:rotate(180deg)}
+.earlier-evidence ul{list-style:none;margin:0;padding:0}
+.earlier-evidence li{border-top:1px solid var(--line);padding:9px 0}
+.citation{background:#fffef9b5;border-radius:9px;margin:0 0 8px;padding:8px 11px;font-size:14px;line-height:1.36}
+.citation strong{display:block;font-size:13px;margin-bottom:2px}
+.match-brief .match-goal{font-weight:600;text-wrap:pretty}
+.match-brief .match-rule{margin-top:5px}
 @media(prefers-reduced-motion:no-preference){
- .exhibit{animation:show-exhibit .29s both}
+ #evidence{animation:show-exhibit .29s both}
  @keyframes show-exhibit{from{transform:translateY(5px);opacity:0}to{transform:none;opacity:1}}
 }
 @media(max-width:760px){
@@ -1126,14 +1094,10 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .role-stage .win-condition{margin-top:13px}
  .role-stage .roster .member{flex-wrap:nowrap}
  .match-score{font-size:13px;margin-top:3px}
- .routes{gap:5px}
- .routes button{flex:auto;padding:5px 8px;font-size:13px;min-height:34px}
  .exhibit{padding:10px 12px;margin-bottom:9px}
- #route-question{font-size:13px;min-height:2.72em}
  #word-count{font-size:12px}
  .writer .between:has(#word-count){gap:5px}
  .writer #word-count+.hint-toggle{padding-inline:8px}
- .match:has(.case-details:not([open])):has(.routes) .exchange{max-height:clamp(130px,calc(100svh - 680px),315px)}
  .match .play .foot{flex-wrap:wrap;gap:8px}
  .match .play .foot .textbtn{font-size:14px}
 }

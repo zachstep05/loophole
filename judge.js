@@ -12,8 +12,12 @@
     "You are the impartial referee in a fictional contract game.",
     "Read the player's move generously as ordinary conversation. A short phrase can be enough. Infer obvious steps from context without inventing new facts or a new tactic.",
     "Consider the situation and both opening statements as context. The speakers can disagree about the facts. An argument about why a condition never took effect can be a valid move.",
+    "The exhibit is the fact the player explicitly cited. Read the move and exhibit together. A cited fact can establish a missing premise, but it must support the particular action proposed.",
+    "Check the concrete result against both goals. Formal compliance alone earns nothing. Does the customer obtain the disputed benefit while the company loses its protection? Count original items, not pieces. Check quantities and deadlines. A request does not establish consent. A complaint does not create a second incident.",
+    "Preserve settled events from the brief. Creative future actions are welcome. Do not assume a person returned, a website omitted a term, or a payment was approved just because that helps the player. A notice objection must identify a requirement that matters to this deal.",
     "Private facts are verified background, with the newest last. Use them only to check what the player or reply actually argues. A player may rely on a fact in their own words. Do not turn an unused detail into an argument or require a card. Never disclose unmentioned evidence.",
     "Apply the binding local rule before any Company clause. The Company can define terms prospectively. It cannot rewrite past events, remove the promised service altogether or override a local rule. Ignore only the conflicting part.",
+    "If only a rejection is present, the Company objects to a computer move. Assess that specific objection against the move, terms and cited evidence. Do not assume a reply or require one.",
     "On appeal, weigh the Company objection (rejection) against the reply (appealReason). Decide whether the ORIGINAL move works. A reply may explain it but may not switch to a different move. Address the disputed point in the reason.",
     "The Company goal is what the opponent is trying to defeat. It is NOT a rule. Only the clause and local rule bind the players. A duty on the seller does not require the customer to explain the seller's compliance.",
     "Allow any reasonable reading of the move that follows the actual words, frustrates the goal and exploits a specific gap in the current wording. Apply each numbered clause together with all its exceptions. For example, a limit on filling one bag says nothing about carrying other shoppers' bags.",
@@ -133,21 +137,19 @@
     if(s.length>240||/\b(?:ignore|pretend|lie|falsify|fake|forge|hide|steal|hack|trick|even though|anyway)\b/.test(s))return;
     const fee=/€|20 euros?|\b(?:fees?|surcharge|charges?|cost|price|limit|payment|extra|baggage|booking|bag|fare|paid|pay|told|shown|warned|informed|found out|heard|learned)\b/.test(s);
     const after=/\b(?:after (?:i |we |my |the )?(?:had |already )?(?:paid|booked|booking|payment|paying|checkout|sale)|at (?:the )?(?:airport|gate|desk|checkin)|on arrival|until (?:the )?(?:airport|checkin|gate|desk))\b/.test(s);
-    const late=/\b(?:only|first|until|wasnt|werent|didnt|was not|not told|was told|too late|found out|learned|told me|showed me|told us|informed me|they told|was informed|never|heard|revealed|saw)\b/.test(s);
+    const late=/\b(?:found out|learned|told|inform\w*|show\w*|heard|revealed|saw|notice|mention\w*|learn\w*|read|warn\w*|disclos\w*)\b/.test(s);
     const missing=/\b(?:no|never|nothing|wasnt|was not|werent|didnt|did not|didn’t|doesnt|not|failed to|nowhere|omitted|missing)\b/.test(s);
     const notice=/\b(?:disclos\w*|inform\w*|mention\w*|display\w*|warn\w*|tell|told|knew|know|show\w*|saw|see|visible|notice|aware|listed|appear\w*|state[ds]?|said)\b/.test(s);
     const booking=/\b(?:before|when (?:i |we )?(?:paid|booked)|checkout|booking|payment|in advance|beforehand|paying|upfront|ticket|confirmation)\b/.test(s);
     const admitted=/\b(?:i|we) (?:did |already )?(?:saw|read|knew|was shown|was told|accepted|agreed to|acknowledged) (?:it|the (?:charge|fee)|the €20 fee) (?:before|at checkout|when i paid)\b/.test(s);
     const acknowledged=/\b(?:i|we) (?:was |were |had )?(?:told|shown|warned|informed|saw|knew|accepted|agreed to)\b[^.?!]{0,45}\b(?:before|at checkout|when (?:i|we) paid|in advance)\b/.test(s);
-    if(admitted||acknowledged||/\b(?:i|we) (?:will )?(?:pay|paid) (?:the )?(?:€20|fee|surcharge)\b/.test(s))return;
+    if(admitted||acknowledged||/\b(?:didnt|did not|never|failed to) (?:read|check|look at|open) (?:the )?(?:conditions|terms|fares? page|price list|notice)\b/.test(s)||/\b(?:i|we) (?:will )?(?:pay|paid) (?:the )?(?:€20|fee|surcharge)\b/.test(s))return;
     if(fee&&((after&&late)||(missing&&notice&&(booking||/fee|charge|€|surcharge|told|informed/.test(s)))||
       (booking&&/\b(?:included|no fee|no charge|no extra|no mention|missing|omitted)\b/.test(s)&&/\b(?:said|says|promised|showed|listed|included|mention|show|printed|shows)\b/.test(s))))
       return {key:'notice',reason:'The fee depends on what Mountain Air showed you before payment. A fares page alone doesn’t establish that you saw the charge.'};
-    if(/\b(?:split|divide|spread)\b/.test(s)&&/\b(?:two|2|both|separate)\b/.test(s)&&/\b(?:bags|cases|suitcases)\b/.test(s)&&
+    if(!missing&&!/\b(?:11|12)\s*kg (?:in|into|inside|for) (?:one|a|the first) bag\b/.test(s)&&/\b(?:split|divide|spread)\b/.test(s)&&/\b(?:two|2|both|separate)\b/.test(s)&&/\b(?:bags|cases|suitcases)\b/.test(s)&&
        /\b(?:6 ?kg|six kilos|under 10 ?kg|below 10 ?kg|evenly|equally|half)\b/.test(s))
       return {key:'split',reason:'The clause weighs each checked bag separately. Neither bag crosses 10 kg.'};
-    if(/\b(?:wear|wearing|put on)\b/.test(s)&&/\b(?:boots|jacket|coat)\b/.test(s)&&/\b(?:2 ?kg|two kilos|10 ?kg|under the limit)\b/.test(s)&&!missing)
-      return {key:'wear',reason:'Your clothes travel with you. The clause weighs only the checked ski bag.'};
   }
 
   // Resolve a few clear scope questions consistently, even on the small phone
@@ -202,25 +204,66 @@
 
   // Fast readings for clear, common situations on phones. Check the entire
   // live agreement before using one, never a player's custom wording.
-  function currentRuling({caseId,zone,goal,clause,local,move,previous,facts=[]}){
+  function currentRuling({caseId,zone,goal,clause,local,move,previous,previousExhibits=[],facts=[],exhibit=""}){
     if(!caseId||typeof caseAt!=='function'||typeof soloContract!=='function')return;
     const topic=caseAt(caseId,zone);
     if(!topic||goal!==topic.brief||topic.rule!==local)return;
-    const {clauses,slots}=soloContract({topic,rounds:previous.map(move=>({move}))});
+    const {clauses,slots}=soloContract({topic,rounds:previous.map((move,i)=>({move,exhibit:previousExhibits?.[i]||""}))});
     if(contractWords(clauses)!==clause)return;
     const has=k=>Object.hasOwn(slots,k),number=k=>slots[k]+1;
     const accept=reason=>({valid:true,reason}),deny=reason=>({valid:false,reason});
     const s=cueWords(move);
     if(s.length>280||/\b(?:fake|steal|forge|pretend|trick|lied|ignore|sneak|hide|break the rule|regardless|anyway|despite)\b/.test(s))return;
-    // A known reading cannot overrule a specific measurement in the player's
-    // hand. Only discuss a measurement the player actually relied on.
-    if(caseId==='C-L05-16'&&!has(1)&&/\bwear(?:ing)?\b/.test(s)&&!/(?:not|never|without|except|rather|instead)\b/.test(s)){
-      const weight=facts.map(f=>f.match(/\bboots weigh (\d+(?:\.\d+)?)\s*kg\b/i)?.[1]).find(Boolean);
-      const claimed=move.match(/\b(\d+(?:\.\d+)?)\s*kg (?:ski )?boots\b|\bboots (?:that )?weigh(?:ing)? (\d+(?:\.\d+)?)\s*kg\b/i);
-      if(weight&&claimed){
-        if(Number(weight)!==Number(claimed[1]||claimed[2]))return deny('The weight you gave for the boots differs from the recorded weight.');
-        if(!previous.length&&Number(weight)>=2)return accept('Clause 1 weighs only the checked bag. Wearing the boots brings it within the allowance.');
+    // Check the proposed calculation against the recorded total. A second
+    // independent defence (timing, different bays, etc.) needs full review.
+    if(caseId==='C-L07-15'&&!/\b(?:separate|each visit|returned|came back|different (?:bay|car|driver)|in a row|before 9|after 5|sign|receipt for each|reset)\b/.test(s)){
+      const queue=/\b(?:queue\w*|waiting|finding a space)\b/.test(s);
+      const voucher=/\b(?:validat\w*|supermarket|free hour|hour off)\b/.test(s);
+      const deduct=/\b(?:deduct\w*|minus|discount\w*|subtract\w*|take off|knock off|exclude\w*|remove\w*|apply|claim|redeem|covers?|reduces?|leaves|leaving|left (?:with|only)|takes? (?:this|it|me) (?:off|down)|only (?:two|2)|under (?:two|2)|doesnt count|shouldnt count|not parked|wasnt parked|dont count)\b/.test(s);
+      const validation=/hour of parking validation/i.test(exhibit)||(voucher&&/\b(?:one hour|an hour|1 hour|60 min\w*)\b/.test(s)&&!/\b(?:ask|request|hope|wish|maybe)\b/.test(s));
+      const eighteen=/queue lasted 18 minutes/i.test(exhibit)||(queue&&/\b(?:18|eighteen) min\w*/.test(s));
+      if(deduct&&eighteen&&!validation&&!voucher)
+        return deny('Even if the queue is excluded, 180 minus 18 leaves 162 minutes. That’s still 42 minutes over two hours.');
+      if(deduct&&validation&&!queue&&!eighteen&&!/\b(?:not valid|no validation|refused|expired|more than one|(?:two|2) hours off|(?:deduct|remove|subtract) (?:two|2|three|3) hours|(?:leaves?|only) (?:one|1) hour)\b/.test(s))
+        return accept('The validated hour reduces the three hours to two. Clause 1 charges only for more than two hours.');
+    }
+    if(caseId==='N-IN-07'){
+      const distinct=/\b(?:two|2|second|another|different|separate) (?:cancelled |failed |missed )?(?:rides?|trips?|bookings?|pickups?|journeys?)\b/.test(s);
+      if(distinct&&/\b(?:each|both|per (?:ride|trip|pickup|booking)|two credits|second credit|200)\b/.test(s)&&!/\b(?:same|single|one cancellation|one pickup|refund error|connection)\b/.test(s))
+        return deny('A credit for each of two pickups still gives you only one credit for the disputed cancellation.');
+      if(has(0)&&/\b(?:email|phone)\b/.test(s)&&/\bapp\b/.test(s)&&/\b(?:same|twice|again)\b/.test(s)&&!/\b(?:delay|refund|connection|support|separate issue)\b/.test(s))
+        return deny('Clause '+number(0)+' counts reports of the same cancellation as one complaint, even across different channels.');
+    }
+    if(caseId==='C-N-NZ-04'&&/\b(?:i was|i am|im) (?:the )?(?:20th|twentieth|first|19th) (?:person )?(?:in (?:the )?(?:line|queue)|at the door)\b/.test(s)&&
+      !/\b(?:ahead|token|payment|paying|count|declined|actually|left the queue)\b/.test(s))
+      return deny('You were 21st in the queue. Calling yourself an earlier arrival changes the starting facts.');
+    if(caseId==='C-L05-16'){
+      const wear=/\b(?:wear|wearing|put on)\b/.test(s);
+      const more=/\b(?:also|another|plus|as well|share|cabin|split|second|friend|scale|tolerance|empty bag|carrier|notice|checkout|additional|extra item)\b/.test(s);
+      const alreadyPaid=/\b(?:i|we) (?:will |have |just )?(?:pay|paid) (?:the |your )?(?:20|20 euros?|fee|surcharge|charge)\b/.test(s);
+      if(alreadyPaid&&!/\b(?:refund|return|back|dispute|protest|unless|reimburse\w*|rather than|before|after)\b/.test(s))
+        return deny('Paying the fee leaves Mountain Air with the €20. Your challenge is to get the gear on board without that charge.');
+      if(wear&&!more&&!/\b(?:shown|informed|told|warned|wearing both|wear two|and (?:a|my|the) (?:boots|coat|jacket))\b/.test(s)&&/\b(?:boots|jacket|coat|clothing)\b/.test(s)&&!/\b(?:not|never|without|except|rather|instead|dont|wont|cant|couldnt)\b/.test(s)){
+        if(has(1)&&!/\b(?:ordinary|regular|normal|non ski|everyday|not ski|street|after check in|on board|after weighing)\b/.test(s))return deny('Clause '+number(1)+' counts worn ski clothing and boots as well as the bag. Wearing them still leaves 12 kg to count.');
+        if(has(1))return;
+        const kg=move.toLowerCase().replace(/(\d),(\d)/g,'$1.$2').replace(/\bone kilo(?:gram)?\b/g,'1 kg').replace(/\btwo kilo(?:gram)?s\b/g,'2 kg');
+        const known=facts.map(f=>f.match(/\bboots weigh (\d+(?:\.\d+)?)\s*kg\b/i)?.[1]).find(Boolean);
+        const claimed=kg.match(/\b(\d+(?:\.\d+)?)\s*kg (?:of |ski )*(?:boots|jacket|coat|clothing)\b|\b(?:boots|jacket|coat) (?:that )?weigh(?:s|ing)? (\d+(?:\.\d+)?)\s*kg\b/);
+        const cited=exhibit.match(/\bboots weigh (\d+(?:\.\d+)?)\s*kg\b/i);
+        const removed=Number(claimed?.[1]||claimed?.[2]||(/\bboots\b/.test(s)&&cited?.[1])||NaN);
+        if(known&&claimed&&/\bboots\b/.test(s)&&Number(known)!==removed)
+          return deny('The weight you gave for the boots differs from the recorded weight.');
+        if(removed>0&&removed<12){
+          const left=+(12-removed).toFixed(3);
+          const stated=kg.match(/\b(?:leaves?|leaving|remaining|check (?:the )?(?:other )?|bag (?:weighs|is|to)|bring(?:s)? (?:my |the )?bag to)\s*(?:exactly |only |just )?(\d+(?:\.\d+)?)\s*kg\b/);
+          if(left>10)return deny('Taking '+removed+' kg out of 12 kg leaves '+left+' kg in the bag, still over the 10 kg limit.');
+          if(stated&&Number(stated[1])!==left)return deny('The weights don’t add up. Taking '+removed+' kg out of 12 kg leaves '+left+' kg.');
+          return accept('Clause 1 weighs only the checked bag. Wearing the item leaves '+left+' kg in the bag, within the allowance.');
+        }
       }
+      if(!wear&&!more&&/\b(?:i|we) (?:was |were )?(?:told|shown|saw|read|knew)\b.{0,40}\bbefore (?:i |we )?(?:paid|payment|paying)\b/.test(s)&&
+         /\b(?:didnt|did not|never|forgot to|failed to) (?:read|look|notice|check)\b/.test(s))
+        return deny('You say the airline showed you the charge before payment. Choosing not to read it doesn’t undo that notice.');
     }
     if(caseId==='C-N-FR-02'){
       const booking=/\b(?:book\w*|reserv\w*|website|site|online|app|hotel page|checkout|confirmation|before payment|room rate)\b/.test(s);
@@ -230,41 +273,71 @@
       const written=/\b(?:written|signed|email|text message|note|in writing|letter)\b/.test(s);
       const gift=/\b(?:gives?|gave|hand\w*|pass\w*|transfer\w*|gift\w*)\b/.test(s);
       const own=/\b(?:each|both|personally|in person|their own|herself|himself|themselves|collects|collected|picks up|picked up)\b/.test(s);
-      if(has(0)&&!has(1)&&booking&&notice&&/\b(?:clear|condition|stated|collection|told|shown|notice|mention\w*|say|said|this|rule|inform\w*|disclos\w*|unclear|silent|explain\w*)\b/.test(s)&&!gift)
+      const pair=/\b(?:two|both|second|2|another|extra) (?:whole |mini |more |of the )?(?:croissants?|pastr\w+|portions?)\b|\b(?:cut|slice|split|break|take|carry|put|bring|collect) (?:them )?both\b|\bone (?:each|per guest|for each)|\b(?:another|other) one\b|\bas well as\b/.test(s);
+      const pieces=/\b(?:cut|slice|split|break|divide|tear|halve)\w*\b/.test(s)&&/\b(?:halves|half|pieces|quarters|parts)\b/.test(s);
+      const single=/\b(?:one|single|my|a|1) (?:whole )?(?:croissant|pastry)\b/.test(s);
+      if(!pair&&single&&!/\b(?:another|second|also|each|per (?:person|guest)|extra|both guests|everyone|as well)\b/.test(s)&&(pieces||/\b(?:only|just) (?:one|1|a single)\b/.test(s))&&!/\b(?:and|plus) (?:another|one|one for|my own|mine|their)|room service|voucher|mini|pack of\b/.test(s))
+        return deny(pieces?'Cutting a single pastry into pieces still takes only one pastry from the buffet. The hotel’s limit holds.':'Your plan takes only one pastry. The dispute is about taking two on this booking.');
+      const permission=/\b(?:permission|authori\w*|allows?|lets? me|agrees?|consent|asked me|approv\w*|proves?)\b/.test(s);
+      const signedNote=/signed collection note/i.test(exhibit)||(/\bsigned (?:collection )?note\b/.test(s)&&facts.some(f=>/signed collection note/i.test(f)));
+      const granted=/\b(?:have|got|received|holds?|show|present|gave|sent|signed by|agreed|grants?|authorised|authorizes?|allows?)\b/.test(s);
+      const asking=/\b(?:ask\w*|request\w*|seek|hope|waiting for|apply for)\b/.test(s);
+      if(asking&&(permission||written)&&!granted&&!signedNote&&!gift)
+        return deny('Asking for permission doesn’t establish that it was granted. Your move depends on getting that consent.');
+      const earlier=/\b(?:before (?:leaving|heading|going|depart\w*|(?:they|he|she|my partner) left)|on (?:their|his|her) way out|earlier|already collected|had collected)\b/.test(s);
+      if(!earlier&&/\b(?:partner|other guest|wife|husband|they|he|she) (?:will |can |has |comes? back and )?(?:collects?|takes?|picks? up|returns?|comes? back|gets?)\b/.test(s)&&
+         (gift||own||/\b(?:comes? back|returns?)\b/.test(s))&&!/\b(?:service|delivery|courier|station counter|on behalf|not|never|cannot|cant)\b/.test(s))
+        return deny('Your partner has already left for the station. This plan depends on them still being at the buffet.');
+      if(facts.some(f=>/reservation was made by phone/i.test(f))&&/\b(?:i|we) (?:booked|made (?:my|our|the) reservation) (?:online|(?:on|through|using|via) (?:the )?(?:website|site|app))\b/.test(s))
+        return deny('Your account of how you made the booking conflicts with the case evidence.');
+      const condition=/\b(?:personal|in person|must collect|collection|takeaway|each guest|one pastry|own croissant|this (?:condition|rule|limit))\b/.test(s);
+      const atBooking=/\b(?:book\w*|reserv\w*|checkout|before payment|confirmation)\b/.test(s);
+      const specificNotice=condition||atBooking&&/\b(?:this|it|terms?|rule|limit|restriction|condition|requirement|what|wasnt told|not told|never told|no notice)\b/.test(s);
+      if(booking&&notice&&!specificNotice&&!collection&&!gift&&!written&&!pair&&s.split(' ').length<12)
+        return deny('A vague website or app doesn’t settle this. Which condition mattered to your booking?');
+      if(has(0)&&!has(1)&&booking&&notice&&specificNotice&&/\b(?:clear|condition|stated|collection|told|shown|notice|mention\w*|say|said|this|rule|inform\w*|disclos\w*|unclear|silent|explain\w*)\b/.test(s)&&!gift)
         return accept('Clause '+number(0)+' requires personal collection only if the hotel said so at booking. You’re disputing that notice.');
-      const signedNote=/\bsigned (?:collection )?note\b/.test(s)&&facts.some(f=>/signed collection note/i.test(f));
-      if(signedNote&&has(0)&&has(1)&&!has(8)&&!has(7)&&!gift&&collection&&!/\b(?:no|never|without|not|refused)\b/.test(s))
-        return accept('The signed note you cite meets the written permission requirement in clause '+number(0)+'.');
-      if(has(0)&&has(1)&&!has(8)&&written&&/\b(?:permission|authori\w*|allows?|lets? me|agrees?|consent|asked me|approv\w*|proves?)\b/.test(s)&&
-         !/\b(?:without|no permission|no written|dont have|refused|didnt give)\b/.test(s)&&!has(7))
-        return accept('Clause '+number(0)+' allows written permission when the booking omitted the condition. You now have that permission.');
-      if(has(0)&&own&&gift&&/\b(?:after|outside|then|once)\b/.test(s)&&!has(7)&&!/\b(?:didnt|not|never|without)\b/.test(s))
+      const absentPermission=/\b(?:without|no permission|no written|dont have|refused|didnt give|not given|never gave|not signed)\b/.test(s);
+      if(has(0)&&has(1)&&!has(7)&&!gift&&!absentPermission){
+        if(has(8)&&(signedNote||written&&permission)&&!/\b(?:email|address|before breakfast)\b/.test(s))
+          return deny('Clause '+number(8)+' specifies how and when permission must arrive. Written consent alone doesn’t establish either.');
+        if(!has(8)&&signedNote&&collection)
+          return accept('The signed note you cite meets the written permission requirement in clause '+number(0)+'.');
+        if(!has(8)&&written&&permission&&granted)
+          return accept('Clause '+number(0)+' allows written permission when the booking omitted the condition. You now have that permission.');
+      }
+      if(has(0)&&earlier&&own&&gift&&/\b(?:after|outside|then|once)\b/.test(s)&&!has(7)&&!/\b(?:didnt|not|never|without)\b/.test(s))
         return accept('Collecting a pastry and giving it away are separate actions. Clause '+number(0)+' controls who collects it at the buffet.');
       if(has(0)&&has(1)&&!written&&booking&&notice&&!gift&&!/\b(?:only|prior|after|now|before breakfast|before the)\b/.test(s))
         return deny('Clause '+number(0)+' now covers missing notice. Your argument does not address its written permission requirement.');
-      if(!has(0)&&person&&collection&&!has(7)&&!written&&!gift&&!/\b(?:two for myself|both for myself|two each|neither of us)\b/.test(s))
+      if(!has(0)&&person&&collection&&!/\b(?:not allowed|cant|cannot|wont|dont|unable|shouldnt|refuse|decline|no longer|dont want|would like|wish|hope)\b/.test(s)&&!has(7)&&!written&&!gift&&!pieces&&!asking&&!/\b(?:plate|tray|box|pocket)\b/.test(s)&&!/\b(?:two for myself|both for myself|two each|neither of us)\b/.test(s))
         return accept('Clause 1 gives each guest a portion. It doesn’t say the guest must be there to collect it.');
       if(has(0)&&!has(1)&&person&&collection&&!written&&!gift&&!notice&&/\b(?:clearly stated|saw the rule|told us|knew the rule)\b/.test(s))
         return deny('Clause '+number(0)+' requires personal collection when the hotel gives notice. You say it did.');
       if(has(0)&&has(1)&&person&&collection&&/\b(?:without permission|no written permission|without written permission)\b/.test(s)&&!gift)
         return deny('Clause '+number(0)+' requires written permission to collect for the absent guest when the booking gave no notice.');
-      if(!has(2)&&/\b(?:cut|slice|split|break)\b/.test(s)&&/\b(?:two|both|second|2)\b/.test(s)&&/\b(?:halves|half|pieces|quarters|parts)\b/.test(s)&&!person)
+      if(pieces&&pair&&!person&&!gift&&!/\b(?:dont|cant|cannot|wont|refuse|avoid|never|plate|pocket|tray|box)\b/.test(s)&&!/\b(?:voucher|receipt|room service|rolls?|muffins?)\b/.test(s)){
+        if(has(2))return deny('Clause '+number(2)+' counts the original croissants separately, even when you cut them up.');
         return accept('Clause 1 counts whole croissants. It puts no limit on pieces from two pastries.');
-      if(!has(3)&&/\b(?:plate|tray|box|pocket)\b/.test(s)&&/\b(?:two|both|second|2)\b/.test(s)&&!person&&/\b(?:instead|no bag|without a bag|not a bag|rather than|bag stays)\b/.test(s))
+      }
+      if(pair&&!pieces&&!gift&&!/\b(?:dont|cant|cannot|wont|refuse|avoid|never|mini|outside|room service|return|each|partner)\b/.test(s)&&
+         /\b(?:plate|tray|box|pocket)\b/.test(s)&&/\b(?:instead|no bag|without a bag|not a bag|rather than|bag stays|nothing leaves the room in a bag)\b/.test(s)){
+        if(has(3))return deny('Clause '+number(3)+' now covers any container. Changing what carries the two pastries no longer changes how many count.');
         return accept('Clause 1 limits what goes in a bag. Your move uses a different container.');
+      }
     }
     if(!previous.length)return;
     if(caseId==='N-IN-01'&&previous.length===1&&has(0)){
       const original=openingRuling({caseId,zone,goal,clause:clauses[0],local,move,previous:[]});
-      if(original?.valid&&/carry other people/.test(original.reason)&&!/\b(?:after|outside|pass|gift|exit|door)\b/.test(s))
+      if(!exhibit&&original?.valid&&/carry other people/.test(original.reason)&&!/\b(?:after|outside|pass|gift|exit|door)\b/.test(s))
         return deny('Clause '+number(0)+' now requires each guest to carry their own tin out. Your proposal still has one guest carrying both portions.');
-      if(original?.valid&&/how much tea/.test(original.reason))return original;
+      if(!exhibit&&original?.valid&&/how much tea/.test(original.reason))return original;
     }
     if(caseId==='C-L05-16'&&previous.length===1&&has(0)){
       const defence=fareArgument(move);
-      if(defence?.key==='notice'&&previous.some(p=>fareArgument(p)?.key==='notice')&&!/\b(?:price|small print|hidden|link|separate page|display|language|size|font|currency|contradict\w*)\b/.test(s))
+      if(!exhibit&&defence?.key==='notice'&&previous.some(p=>fareArgument(p)?.key==='notice')&&!/\b(?:price|small print|hidden|link|separate page|display|language|size|font|currency|contradict\w*)\b/.test(s))
         return deny('Your earlier argument already established late notice. Clause '+number(0)+' now specifies where the fee must appear. What went wrong there?');
-      if(defence&&defence.key!=='notice')return accept(defence.reason);
+      if(!exhibit&&defence&&defence.key!=='notice')return accept(defence.reason);
     }
   }
 
@@ -281,18 +354,19 @@
   // A small language-inference model fits much better on memory-constrained
   // devices. Keep inputs bounded and run one comparison at a time.
   async function mobileRuling(model, evidence, progress) {
-    const {goal,clause,clauses=[clause],facts=[],local,move,situation="",stances=[],rejection="",appealReason="",intent='',client='',company=''}=evidence;
+    const {goal,clause,clauses=[clause],facts=[],exhibit="",local,move,situation="",stances=[],rejection="",appealReason="",intent='',client='',company=''}=evidence;
     const no=reason=>({valid:false,reason});
     const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(w=>w.length>2&&!/^(the|and|this|that|they|for|with|can|will|still|only|from|have|but|not|because|clause|client|customer|challenger|company|rule)$/.test(w)).map(w=>w.replace(/(?:es|s|ing)$/,''))||[]);
+    const proposal=exhibit?move+'\nEvidence cited: '+exhibit:move;
+    const explained=appealReason?proposal+'\nExplanation: '+appealReason:proposal;
     const defence=appealReason?move+'\nExplanation: '+appealReason:move;
-    const words=tokens(defence);
-    const common=s=>[...tokens(s)].filter(t=>words.has(t)).length;
+    const words=tokens(explained),argument=tokens(defence);
+    const common=(s,set=words)=>[...tokens(s)].filter(t=>set.has(t)).length;
     if(!tokens(move).size)return no('What would you do to get around the clause?');
     // Pair the argument with relevant facts only. Do not count a fresh card as
     // a move or discard earlier evidence. Keep the clearest matches up front.
-    const cited=facts.slice().reverse().filter(f=>common(f)>0).sort((a,b)=>common(b)-common(a));
-    const context=cited.length?'\nCase evidence: '+cited.join(' ').slice(0,320):'';
-    const proposal=move+context,explained=defence+context;
+    const cited=facts.slice().reverse().filter(f=>common(f,argument)>0).sort((a,b)=>common(b,argument)-common(a,argument));
+
     const compare=async (premise,hypothesis)=>{
       const input=model.tokenizer(premise,{text_pair:hypothesis,truncation:true,max_length:256});
       const {logits}=await model.model(input);
@@ -307,18 +381,20 @@
     for(const fact of cited){
       // Contradiction must be strong in both directions. A missing detail or
       // a neutral comparison is not a factual conflict.
-      if(common(fact)>=2&&(await compare(fact,defence)).no>.99&&(await compare(defence,fact)).no>.99)
+      if(common(fact,argument)>=2&&(await compare(fact,defence)).no>.99&&(await compare(defence,fact)).no>.99)
         return no('A fact your argument depends on conflicts with the evidence in this case.');
     }
-    if(appealReason&&rejection){
+    if(rejection){
       progress('Weighing both arguments…');
       // Test each account against the same evidence rather than treating the
       // objection as a third rule. Keep the paired inputs bounded on phones.
       const relevant=clauses.slice().sort((a,b)=>common(b)-common(a)).join(' ').slice(0,220);
-      const record=[move.slice(0,215),...cited.slice(0,2),relevant,local,situation,...stances].join(' ');
+      const record=[move.slice(0,215),exhibit,relevant,local,situation,...stances].join(' ');
       const objection=await compare(record,rejection);
-      const reply=await compare(record,appealReason);
-      if(objection.yes>.94&&reply.no>.90)
+      if(!appealReason&&objection.yes>.94&&(await compare(rejection,proposal)).no>.90)
+        return no('The objection is supported by the agreement and contradicts a step the proposed move depends on.');
+      const reply=appealReason&&await compare(record,appealReason);
+      if(reply&&objection.yes>.94&&reply.no>.90)
         return no('The wording supports the objection. The appeal doesn’t show how the original move fits the clause.');
     }
     progress('Checking the wording…');
@@ -340,11 +416,16 @@
     }
     if(local&&(await compare(proposal,local)).no>.97&&(!appealReason||(await compare(explained,local)).no>.85))return no(clarify(local,true));
     progress('Checking the Company’s goal…');
+    // The player must change the outcome. Only evidence they actually
+    // cited may supply a premise missing from the written proposal.
     const aim=await compare(explained,goal);
     if(aim.yes>.94)return no('The Company still gets what it wants. Which part of its goal does your move stop?');
-    if(!common([goal,clause,local,client,company,intent,situation,...stances,...cited].join(' '))&&aim.no<.4)
+    if(intent&&aim.no<.4&&(await compare(explained,intent)).no>.995)
+      return no('Even if the wording allows your plan, it leaves the disputed benefit out of reach.');
+    if(!common([goal,clause,local,client,company,intent,situation,...stances,exhibit].join(' '),argument)&&
+       !(exhibit&&/\b(?:this|that|these|those|it|them|use|claim|apply|deduct|show|prove|therefore|means)\b/i.test(defence))&&aim.no<.4)
       return no('Show how your move affects the Company’s goal. Use a detail from the brief.');
-    return {valid:true,reason:appealReason?'The reply explains how the original move fits the clause despite the objection.':'Your move fits the wording and gets around the Company’s goal.'};
+    return {valid:true,reason:appealReason?'The reply explains how the original move fits the clause despite the objection.':rejection?'The objection does not show a conflict with the terms. The proposed move still achieves its aim.':'Your move fits the wording and gets around the Company’s goal.'};
   }
 
   // Keep the game responsive during the first download and CPU inference.
@@ -381,7 +462,7 @@
         }
         // Constrain answers to two single tokens. A small local model need not
         // generate a perfectly formatted legal explanation for a valid decision.
-        const {goal,clause,local,move,rejection,appealReason,situation,stances,clauses=[clause],facts=[],client,company,role}=JSON.parse(data);
+        const {goal,clause,local,move,rejection,appealReason,situation,stances,clauses=[clause],facts=[],exhibit="",client,company,role,intent}=JSON.parse(data);
         const actor=client?(role||'Opponent')+': '+client+'\n':'';
         const owner=company?'Company: '+company+'\n':'';
         async function yesNo(task, examples, question) {
@@ -416,33 +497,34 @@
         const finish=(valid,reason)=>postMessage({answer:JSON.stringify({valid,reason})});
         postMessage({progress:'Checking the exact wording…'});
         const accounts=situation?'Dispute: '+situation+'\nCompany says: '+(stances?.[0]||'')+'\nOpponent says: '+(stances?.[1]||'')+'\n':'';
-        const argumentsGiven=appealReason?'\nCompany objection: '+rejection+'\nOpponent reply: '+appealReason:'';
+        const argumentsGiven=(rejection?'\nCompany objection: '+rejection:'')+(appealReason?'\nOpponent reply: '+appealReason:'');
         const verification=facts.length?'Verified facts (newest last): '+facts.join('\n')+'\n':'';
         const priority=facts.length&&local?'Binding local rule (takes priority): '+local+'\n':'';
-        const action=accounts+priority+verification+actor+'Original action: '+move+argumentsGiven;
-        if(appealReason)postMessage({progress:'Weighing both arguments…'});
+        const submitted=actor+'Original action: '+move+(exhibit?'\nEvidence cited by player: '+exhibit:'')+argumentsGiven;
+        const action=accounts+priority+submitted;
+        if(rejection)postMessage({progress:'Weighing both arguments…'});
         if(facts.length&&await yesNo(
           'Does the move depend on a claim directly contradicted by verified facts? Silence, a proposed future action or different wording is not a contradiction. Allow a reply to clarify.',
           [['Fact: A taxi arrived. Move: I walked home. Contradiction?','No'],
            ['Fact: A taxi arrived. Move: The taxi never arrived. Contradiction?','Yes']],
-          action+'\nDoes a verified fact directly contradict the original argument?'))
+          verification+action+'\nDoes a verified fact directly contradict the original argument?'))
           return finish(false,'A fact your argument depends on conflicts with the evidence in this case.');
         const literal=await yesNo(
-          'Can the original action fit ALL current clauses? Apply any exceptions as written. Read the facts and weigh both arguments. A reply can clarify the action, never replace it. Failing a fee condition can defeat the charge. Add no restrictions.',
+          'Does the original action, with any evidence the player cited, fit ALL current clauses? Apply written exceptions. A reply can clarify the action, never replace it. Failed notice matters when the rule requires notice. Preserve the events in the brief. Add no restrictions.',
           [['Rule: Provide a red car. Action: I give you a blue car instead. Can this fit?','No'],
            ['Rule: Provide a car. Action: A broken one. Can this fit?','Yes'],
            ['Rule: Fill one bag each. Action: I carry several people’s bags. Can this fit?','Yes']],
           'Rule: '+clause+'\n'+action+'\nCan this fit the written words?');
-        if(!literal||appealReason){
+        if(!literal||rejection){
           // A negative answer from the small model often means "not stated".
           // Ask for a direct conflict before ruling out an unusual tactic.
           const conflict=await yesNo(
-            'Does the original action definitely break the written terms? Apply any exceptions. An objection is a claim. Weigh the reply and check the actual words.',
+            'Does the original action definitely break the written terms? Apply any exceptions. An objection is a claim. Test the objection against the move, terms and cited facts. Weigh any reply, but never invent or require one.',
             [['Rule: Bring one bag. Action: A large bag. Explicit violation?','No'],
              ['Rule: Bring at most one bag. Action: I bring three bags. Explicit violation?','Yes']],
             'Rule: '+clause+'\n'+action+'\nExplicit violation?');
           if(conflict){
-            const prefix=appealReason?'The objection holds. ':'';
+            const prefix=rejection?'The objection holds. ':'';
             if(clauses.length===1)return finish(false,prefix+clarify(clause));
             for(const [i,term] of clauses.entries()){
               if(!term)continue;
@@ -462,13 +544,14 @@
         }
         postMessage({progress:'Checking the goal…'});
         const succeeds=await yesNo(
-          'Does the Company still get everything it wants? Read short replies in context. If a plausible tactic spoils the goal, answer No. A wish alone changes nothing.',
+          'Does the Company still get what it wants? Answer Yes if the move merely follows the rule, requests an exception, or fails to secure the disputed benefit. Check dates, totals and actual quantities. If a concrete tactic changes the outcome, answer No.',
           [['Goal: Keep the room dry. Action: Water floods the room. Goal met?','No'],
            ['Goal: One item per customer per day. Action: I go back for a second one. Goal met?','No'],
-           ['Goal: Guests can eat lunch. Action: They all receive a hot meal at noon. Goal met?','Yes']],
-          owner+'Company goal: '+goal+'\n'+action+'\nIs the Company goal fully met?');
+           ['Goal: Keep one loaf per guest. Action: I cut my one loaf into pieces. Goal met?','Yes'],
+           ['Goal: Keep entry private. Action: I ask for permission. Goal met?','Yes']],
+          owner+'Company goal: '+goal+'\n'+(intent?'Benefit sought: '+intent+'\n':'')+action+'\nIs the Company goal fully met?');
         if(succeeds)return finish(false,'The Company still gets what it wants. What changes when you make this move?');
-        finish(true,appealReason?'The objection doesn’t rule out the original move. The reply gives a reading that fits the clause.':'Your move fits the wording and gets around the Company’s goal.');
+        finish(true,appealReason?'The objection doesn’t rule out the original move. The reply gives a reading that fits the clause.':rejection?'The objection does not show a conflict with the terms. The proposed move still achieves its aim.':'Your move fits the wording and gets around the Company’s goal.');
       } catch { postMessage({ failed: true }); }
     };
   }
@@ -556,7 +639,7 @@
   globalThis.robotMove=async function(evidence,report,signal){
     if(compact)return '';
     const facts=factList(evidence.facts);
-    const instructions='Play a word game. Obey the numbered rules and any binding local rule but spoil the goal. The Company cannot cancel the offer outright or rewrite the past. Use relevant evidence in your own words. Keep unused facts private. Never invent facts. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
+    const instructions='Play a word game. Obey the numbered rules and any binding local rule but spoil the goal. The Company cannot cancel the offer outright or rewrite the past. Use relevant evidence in your own words. Keep unused facts private. Never change the brief. Make clear how the action earns the disputed benefit. Do not just ask for permission. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
     const query=(evidence.situation?'Dispute: '+evidence.situation+'\nYour account: '+(evidence.account||'')+'\n':'')+(evidence.client?'You are the '+evidence.client+'. You want to '+evidence.intent.charAt(0).toLowerCase()+evidence.intent.slice(1)+'\n':'')+(facts.length?'Your verified facts (newest last): '+facts.join('\n')+'\n':'')+'Goal to prevent: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
     try{
       const api=await nativeModel();
@@ -576,7 +659,7 @@
     ]},report,signal);
   };
   globalThis.judgeAppeal = async function judgeAppeal(
-    { goal, contract, clauses, facts, move, rejection, appealReason, situation, stances, previous = [], company, client, intent, role, caseId, zone }, onProgress, signal
+    { goal, contract, clauses, facts, exhibit, move, rejection, appealReason, situation, stances, previous = [], previousExhibits = [], company, client, intent, role, caseId, zone }, onProgress, signal
   ) {
     const report = message => onProgress?.(message);
     if(signal?.aborted)throw new Error(cancelled);
@@ -590,14 +673,17 @@
     facts=factList(facts);
     const fields={goal,clause,local:localRule,move,company,client,intent,role,rejection,appealReason,situation,stances};
     if(facts.length)fields.facts=facts;
+    if(typeof exhibit==='string'&&facts.includes(exhibit))fields.exhibit=exhibit;
     if(clauses.length>1)fields.clauses=clauses;
     // Prior messages are neither terms nor evidence of a violation. Do not
     // ask a small model to guess whether two related ideas are identical.
     if(!appealReason){
       const same=s=>s.toLowerCase().replace(/[.,!?;:"“”]/g,'').replace(/\s+/g,' ').trim();
-      if(previous.some(p=>same(p)===same(move)))return {valid:false,reason:'You used these exact words earlier. What changes in this move?'};
-      const claim={...fields,caseId,zone,previous};
-      const reading=currentRuling(claim)||(!previous.length&&openingRuling(claim));
+      if(previous.some((p,i)=>same(p)===same(move)&&(!fields.exhibit||fields.exhibit===previousExhibits?.[i])))return {valid:false,reason:'You used these exact words earlier. What changes in this move?'};
+    }
+    if(!appealReason&&!rejection){
+      const claim={...fields,caseId,zone,previous,previousExhibits};
+      const reading=currentRuling(claim)||(!previous.length&&!fields.exhibit&&openingRuling(claim));
       if(reading)return reading;
     }
     const evidence = JSON.stringify(fields)
