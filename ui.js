@@ -50,7 +50,7 @@ function authDialog(kind='login'){
  const nick=create?'<label for="signup-nick">Nickname</label><input id="signup-nick" maxlength="20" autocomplete="nickname" placeholder="Choose a name" required>':'';
  const pass=reset?'':'<label for="auth-pass">Password</label><input type="password" id="auth-pass" autocomplete="'+(create?'new':'current')+'-password" minlength="6" required placeholder="At least 6 characters">';
  const title=reset?'Reset password':create?'Create account':'Sign in';
- dialog(title,(reset?'<p>Enter your email to get a password reset link.</p>':'<button class="btn full google" id="google-sign" type="button"><span>G</span>Continue with Google</button><div class="divider">or use email</div>')+
+ dialog(title,(reset?'<p>Enter your email to get a password reset link.</p>':'<button class="btn full google" id="google-sign" type="button"><span aria-hidden="true">G</span>Continue with Google</button><div class="divider">or use email</div>')+
  '<form id="sign-form">'+nick+'<label for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" required placeholder="you@example.com">'+pass+
  (!reset&&!create?'<button type="button" class="textbtn forgot" data-act="forgot">Forgot password?</button>':'')+
  '<button class="btn full" type="submit">'+(reset?'Send reset link':title)+'</button></form>'+
@@ -145,7 +145,8 @@ async function recordResult(room){
  const id=room.gameId,who=room.solo||player()?.team;
  if(!['A','B'].includes(who)||accountData.games[id]||savingMatches.has(id))return;
  savingMatches.add(id);
- const result={title:room.topic.title,region:room.topic.zone||'Worldwide',at:databaseAPI.serverTimestamp(),role:who,mode:room.solo?'solo':'online',steps:room.rounds.length,win:who===room.win};
+ const sameTitle=!room.topic.id&&briefs.some(b=>!b.zone&&b.title===room.topic.title);
+ const result={title:room.topic.title+(sameTitle?' (custom)':''),region:room.topic.zone||'Worldwide',at:databaseAPI.serverTimestamp(),role:who,mode:room.solo?'solo':'online',steps:room.rounds.length,win:who===room.win};
  try{await databaseAPI.set(databaseAPI.ref(gameStore,'players/'+accountId+'/games/'+id),result)}
  catch{toast('This result hasn’t synced. Reconnect and retry.');if($('#sync-game'))$('#sync-game').hidden=false}
  finally{savingMatches.delete(id)}
@@ -155,8 +156,8 @@ async function recordResult(room){
 // Profile stats are derived from the finished match records, separately by side.
 function profileRank(games,role) {
   const names = role === 'A'
-    ? ['Clerk','Drafter','Associate','Counsel','Partner','Master Drafter']
-    : ['Scout','Sleuth','Detective','Inspector','Strategist','Master Sleuth'];
+    ? ['Clerk','Drafter','Associate','Counsel','Partner','Principal']
+    : ['Scout','Sleuth','Detective','Inspector','Strategist','Chief'];
   const thresholds = [0,30,100,250,500,1000];
   const records = Object.values(games || {}).filter(g => g?.role === role);
   const played = records.length, wins = records.filter(g => g.win === true).length;
@@ -180,7 +181,7 @@ async function pfPhoto(file) {
     canvas.width = canvas.height = 128;
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.fillStyle = '#fff3d5';
+    ctx.fillStyle = '#FFFEF9';
     ctx.fillRect(0,0,128,128);
     ctx.drawImage(image,(w-side)/2,(h-side)/2,side,side,0,0,128,128);
     for (const quality of [.90,.80,.65,.48,.30]) {
@@ -195,7 +196,7 @@ function openProfile() {
   if (!accountData) return toast('Sign in to see your profile.');
   const games = Object.values(accountData.games || {}).filter(g => g?.role === 'A' || g?.role === 'B')
     .sort((a,b) => b.at-a.at);
-  const roleName = t => t === 'A' ? 'Contractor' : 'Contractee';
+  const roleName = t => t === 'A' ? 'Client' : 'Company';
   const date = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const fmt = n => n.toLocaleString('en-GB');
   function track(t) {
@@ -204,8 +205,8 @@ function openProfile() {
     const next = r.next ? r.nextName+' at '+fmt(r.next)+' XP' : 'Highest rank reached';
     return '<section class="pf-track pf-'+t+'" aria-label="'+roleName(t)+' rank">'+
       '<div class="pf-trackhead">'+portrait(t)+'<div class="pf-rank">'+
-        '<span>'+roleName(t)+' · Level '+r.level+'</span><strong>'+r.name+'</strong></div>'+
-        '<div class="pf-counts"><div><b>'+fmt(r.wins)+'</b>Wins</div><div><b>'+fmt(r.played)+'</b>Played</div></div></div>'+
+        '<strong>'+roleName(t)+'</strong><span>'+r.name+' · Level '+r.level+'</span></div>'+
+        '<div class="pf-counts"><span><b>'+fmt(r.wins)+'</b> '+(r.wins===1?'win':'wins')+'</span><span><b>'+fmt(r.played)+'</b> played</span></div></div>'+
       '<div class="pf-meter" role="progressbar" aria-label="'+roleName(t)+' rank progress" aria-valuenow="'+progress+
         '" aria-valuetext="'+fmt(r.xp)+' XP. '+next+'"><span style="width:'+progress+'%"></span></div>'+
       '<div class="pf-next"><b>'+fmt(r.xp)+' XP</b><span>'+next+'</span></div></section>';
@@ -235,7 +236,7 @@ function openProfile() {
       '<div class="pf-edit"><button type="button" id="pf-out">'+icon('exit')+'Sign out</button>'+
         '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button></div>'+
       '<div id="pf-status" role="status" aria-live="polite"></div></form>'+
-      '<h3 class="pf-heading">Your ranks</h3><p class="pf-explain">Earn 10 XP per match and 20 extra for a win in that role.</p>'+
+      '<h3 class="pf-heading">Your ranks</h3><p class="pf-explain">Each role earns 10 XP per match and 20 extra for a win.</p>'+
       track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+'</div>',
     'profile','wide');
 
@@ -302,12 +303,12 @@ function openProfile() {
 'use strict';
 const $=s=>document.querySelector(s), main=$('#main'),bar=$('#bar'),modal=$('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const teams={A:'Contractors',B:'Contractees'};
+const teams={A:'Client',B:'Company'};
 const safeGet=(k,db='sessionStorage')=>{try{return window[db].getItem('lp:'+k)}catch{return null}};
 function save(k,v,db='sessionStorage'){try{window[db].setItem('lp:'+k,v)}catch{}}
 let state=null,selfId='',token=uid(),code='',single=false,delta=0,busy=false,mode='',noticeTimer,polling=false,controller,progressText='',reconnecting=false;
 let nickname='',sound=safeGet('sound','localStorage')!=='off',audioCtx,lastSync='',lastSeenChat=0;
-const timeString=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+const timeString=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
 const player=()=>state?.players.find(x=>x.id===selfId);
 const isHost=()=>state?.host===selfId;
 const active=()=>state.solo?state.solo===sideFor(state):single||player()?.team===sideFor(state);
@@ -317,7 +318,7 @@ const hexagon=(action,name,title)=>'<button type="button" class="square" data-ac
 const btn=(label,action,style='',symbol='',extra='')=>'<button type="button" class="btn '+style+'" data-act="'+action+'" '+extra+'>'+(symbol?icon(symbol):'')+label+'</button>';
 const field=(id,label,limit,placeholder,value='',rows=3)=>'<label for="'+id+'">'+label+'</label><textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea>';
 function beep(kind='click'){
- if(!sound)return;
+ if(!sound||kind==='tick')return;
  try{
   audioCtx??=new (window.AudioContext||window.webkitAudioContext)();
   if(audioCtx.state==='suspended')audioCtx.resume();
@@ -333,13 +334,18 @@ function toast(msg){
  t.textContent=msg;t.classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{t.classList.remove('show');t.textContent=''},4600);
 }
 function head(){
- const tools=profileButton()+hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
- bar.innerHTML=(state?'<div class="brand">'+logotype()+'</div>':'')+'<div class="toolrow">'+(state?hexagon('help','book','How to play'):'')+tools+(state?hexagon('leave','exit',isHost()&&!single?'Close room':'Leave room'):'')+'</div>';
+ const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
+ const guide='<button class="how" data-act="help">'+icon('book')+'How to play</button>';
+ const left=state?'<div class="brand">'+logotype()+'</div>':guide;
+ const right=state?hexagon('help','book','How to play')+soundButton+hexagon('leave','exit',isHost()&&!single?'Close room':'Leave game'):soundButton+profileButton();
+ bar.innerHTML=left+'<div class="toolrow">'+right+'</div>';
 }
 function home(){
  document.body.className='home';head();
- main.innerHTML='<section class="title-screen"><h1>'+scales()+logotype()+'</h1><p class="tagline">Write the rules. Find the loopholes.</p><div class="main-actions">'+btn('Single player','solo','','solo')+btn('Multiplayer','multi','lilac','people')+'</div><button class="how" data-act="help">'+icon('book')+'How to play</button></section>';
- $('#sparks').innerHTML=Array.from({length:22},(_,i)=>'<i style="--x:'+((i*37)%57+21)+'%;--y:'+((i*23)%58+4)+'%;--wait:-'+i*.29+'s;--s:'+(i%3+1)*3+'px"></i>').join('');
+ main.innerHTML='<section class="title-screen"><div class="welcome">'+
+ '<h1>'+stars()+logotype()+'</h1>'+
+ '<p class="tagline">You write the rules.<br><em>Your friends are the reason for the small print.</em></p>'+
+ '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div></div></section>'+exampleStrip();
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -347,113 +353,167 @@ function dialog(title,body,next,wide=''){
  modal.innerHTML='<div class="dialog-inner"><div class="between"><h2 id="dialog-title">'+title+'</h2>'+hexagon('close','x','Close')+'</div>'+body+'<div class="error" role="alert"></div></div>';
  if(!modal.open)modal.showModal();modal.scrollTop=0;
 }
-function roomForm(join=false){
- if(!accountData?.nickname)return enterGame(join?'invite':'multi');nickname=accountData.nickname;
- dialog(join?'Join room':'Create room','<form id="enter"><p class="signedname">Playing as <strong>'+esc(nickname)+'</strong></p>'+(join?'<label for="code">Room code</label><input id="code" required maxlength="6" autocapitalize="characters" placeholder="ABC123" value="'+esc(defaultRoom)+'">':'')+'<button class="btn full" type="submit">'+(join?'Join room':'Create room')+'</button></form>'+(!join?'<div class="divider">or</div>'+btn('Play on one device','single','quiet full','people'):'') ,'enter');
- if(join)$('#code').focus();else $('#enter .btn').focus();
+function roomForm(){
+ if(!accountData?.nickname)return enterGame('invite');
+ nickname=accountData.nickname;
+ dialog('Join room','<form id="enter"><label for="code">Room code</label><input id="code" required minlength="6" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="ABC123" value="'+esc(defaultRoom)+'"><button class="btn full" type="submit">Join room</button></form>','enter');
+ $('#code').focus();
 }
 function help(){
- dialog('How to play','<p>Play solo against the computer or split into two teams. Pick a location on the map for a case with a binding local game rule. Worldwide includes every brief.</p><div class="guide"><div>'+portrait('A')+'<div><h3>Contractors write the rules</h3><p>Turn the brief into a contract. Be precise. Only the words you publish are binding.</p></div></div><div>'+portrait('B')+'<div><h3>Contractees find the gap</h3><p>Before time runs out, describe a new way to obey every word while defeating the goal. Each valid move earns one step.</p></div></div></div><div class="example"><strong>For example</strong><p>“Print our logo on every shirt.” You print it inside the collar. The wording is satisfied, but nobody sees the logo.</p></div><h3>Make the call</h3><p>In solo play the AI judges every move. In multiplayer, contractors accept or explain why the move fails. Contractees can accept that decision or contest it. The AI ruling is final for that move. The clock pauses during review and resumes with the time left after a failed attempt.</p><h3>Five steps to win</h3><p>After each step the contractors revise the contract. The next hunt starts with a fresh timer. Five steps win for the contractees. A timeout or concession wins for the contractors.</p><p class="meta">Play online with one or more players per team, or pass one device between sides. In team play, the first submission counts. The host must keep their tab open.</p>'+btn('Got it','close','full'),'help','wide');
+ dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Client</h3><p>Write a clause that protects the brief. Close each loophole the Company finds.</p></div></div>'+
+ '<div>'+portrait('B')+'<div><h3>Company</h3><p>Follow every word but spoil the plan. Find five different loopholes to win. Run out of time and the Client wins.</p></div></div></div>'+
+ '<div class="example"><p>“Keep our robes in the hotel.”</p><p>“Guests may not take bathrobes home.”</p><p><em>“I posted mine to my tailor.”</em></p></div>'+
+ '<p>The Client can accept a move or explain an objection. The Company can try again or ask the AI to decide. The clock pauses for review.</p><p class="meta">In single player, AI checks every move. Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
 function listCases(){
  const filter=$('#search').value.trim().toLowerCase(),subject=$('#subject').value;
- const chosen=zoneCases().filter(x=>(!subject||x.subject===subject)&&(!filter||(x.title+' '+x.subject+' '+x.brief).toLowerCase().includes(filter)));
- $('#results').innerHTML=chosen.slice(0,75).map(x=>'<button class="choice" data-act="topic" data-id="'+x.id+'"><strong>'+esc(x.title)+'</strong><span class="meta">'+esc(x.subject)+' · Level '+x.level+'</span><span>'+esc(x.brief)+'</span></button>').join('')+(chosen.length>75?'<p class="meta">Showing the first 75 matches. Search to narrow the list.</p>':!chosen.length?'<p>No briefs found. Try another search.</p>':'');
+ const seen=new Set(state.unavailable),replays=$('#replays')?.checked||false;
+ const chosen=zoneCases().filter(x=>seen.has(x.id)===replays&&(!subject||x.subject===subject)&&(!filter||(x.title+' '+x.subject+' '+x.brief).toLowerCase().includes(filter)));
+ $('#results').innerHTML=chosen.map(x=>'<button class="choice" data-act="topic" data-id="'+x.id+'"><strong>'+esc(x.title)+'</strong><span class="meta">'+esc(x.subject)+' · Level '+x.level+'</span><span>'+esc(x.brief)+'</span></button>').join('')+(!chosen.length?'<p>No matching briefs.</p>':'');
+ $('#results').scrollTop=0;
+ const shuffle=modal.querySelector('[data-act="random"]');
+ shuffle.disabled=replays||!chosen.length;
 }
 function cases(){
- dialog('Choose a brief','<div class="toolbar">'+btn('Surprise me','random','small','dice')+(state.solo?'':btn('Write your own','custom','small quiet','edit'))+'</div><div class="filters"><input aria-label="Search briefs" type="search" placeholder="Search cases" id="search"><div class="select"><select aria-label="Subject" id="subject"><option value="">All subjects</option>'+[...new Set(zoneCases().map(c=>c.subject))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</div></div><div id="results"></div>','cases','wide');
- listCases();$('#search').oninput=listCases;$('#subject').onchange=listCases;
+ const pool=zoneCases(),used=pool.filter(t=>state.unavailable.includes(t.id)).length;
+ dialog('Choose a brief','<div class="filters"><input aria-label="Search briefs" type="search" placeholder="Search briefs" id="search"><div class="select"><select aria-label="Subject" id="subject"><option value="">All subjects</option>'+[...new Set(pool.map(c=>c.subject))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</div></div>'+
+ '<div class="toolbar">'+btn('Surprise me','random','small','shuffle')+(state.solo?'':btn('Write your own','custom','small quiet','edit'))+(used?'<label class="show-played"><input type="checkbox" id="replays" '+(used===pool.length?'checked':'')+'> Played</label>':'')+'</div><div id="results"></div>','cases','wide');
+ listCases();$('#search').oninput=listCases;$('#subject').onchange=listCases;if($('#replays'))$('#replays').onchange=listCases;
 }
 function custom(){
  const c=state.topic.id?null:state.topic;
- dialog('Write a brief','<label for="ctitle">Topic</label><input id="ctitle" maxlength="56" placeholder="The festival T-shirt" value="'+esc(c?.title)+'">'+field('cgoal','What should the contract achieve?',360,'Give both teams a clear goal to play for.',c?.brief,5)+btn('Use this brief','saveTopic','full'),'custom');
+ dialog('Write a brief','<label for="ctitle">Title</label><input id="ctitle" maxlength="56" placeholder="The festival T-shirt" value="'+esc(c?.title)+'">'+field('cgoal','What does the Client want?',360,'Give both sides a clear goal.',c?.brief,4)+btn('Use this brief','saveTopic','full'),'custom');
 }
 function teamBox(t){
- const members=state.players.filter(p=>p.team===t);
- return '<section class="team t'+t+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+(t==='A'?'Write the rules':'Find loopholes')+'</p></div></div>'+(!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(validPhoto(p.photo)?'<img class="team-photo" alt="" src="'+p.photo+'">':'')+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>'+(player()?.team===t?'<span class="my-side">'+icon('check')+'Your team</span>':btn('Switch team','switch','quiet small full','', 'data-team="'+t+'"')):'')+'</section>';
+ const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
+ return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+(t==='A'?'Write the clause':'Find loopholes')+'</p></div>'+
+ (!single&&!mine?btn('Switch','switch','quiet small','','data-team="'+t+'" aria-label="Switch to '+teams[t]+'"'):'')+'</div>'+
+ (!single?'<div class="roster">'+(members.map(p=>'<div class="member">'+(validPhoto(p.photo)?'<img class="team-photo" alt="" src="'+p.photo+'">':'')+(p.id===state.host?icon('crown'):'')+'<span>'+esc(p.name)+(p.id===selfId?' (you)':'')+(p.away?' · away':'')+'</span>'+(isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'')+'</div>').join('')||'<span class="meta">Waiting for a player…</span>')+'</div>':'')+'</section>';
 }
 function multiplayer(){
- dialog('Multiplayer','<p class="meta">Play online with friends or share a screen.</p>'+btn('Create room','create','full','add')+btn('Join room','join','lilac full','people')+'<div class="divider">or</div>'+btn('Play on one device','single','quiet full','people'),'multi');
+ dialog('Multiplayer','<div class="mode-list">'+btn('Create room','create','full','add')+btn('Join room','join','quiet full','people')+'<div class="divider">or</div><button class="textbtn" data-act="single">Play on one device</button></div>','multi');
 }
-function zoneCases(zone=state.zone){
- return zone?briefs.filter(x=>x.zone===zone):briefs;
-}
+function zoneCases(zone=state.zone){return zone?briefs.filter(x=>x.zone===zone):briefs}
 function chooseRegion(zone){
- if(!isHost())return toast('The host chooses the jurisdiction.');
- if(zone===state.zone)return;
- act('region',{zone});
+ if(!isHost())return toast('The host chooses the location.');
+ if(zone!==state.zone)act('region',{zone});
 }
 function sourceNote(t){
- return t?.citation?'<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">Inspired by '+esc(t.citation)+'</a>':'';
+ return t?.citation?'<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.citation)+' ↗</a>':'';
+}
+function rule(t){
+ return t.rule?'<div class="localrule"><strong>'+esc(regions[t.zone])+' · Local rule</strong><p>'+esc(t.rule)+'</p>'+(state.phase==='lobby'?sourceNote(t):'')+'</div>':'';
 }
 function topicCard(editable=false){
- const t=state.topic,place=regions[t.zone];
- return '<section class="case"><div class="between"><span class="eyebrow">'+esc(place||t.subject)+(t.level?' · Level '+t.level:'')+'</span>'+(editable?'<button class="textbtn" data-act="cases">'+icon('edit')+'Change brief</button>':'')+'</div><h3>'+esc(t.title)+'</h3><p>'+esc(t.brief)+'</p>'+(t.rule?'<div class="localrule"><b>'+icon('gavel')+'Binding game rule</b><p>'+esc(t.rule)+'</p>'+(state.phase==='lobby'?sourceNote(t):'')+'</div>':'')+'</section>';
+ const t=state.topic,pool=zoneCases(),fresh=pool.filter(b=>!state.unavailable.includes(b.id));
+ const exhausted=state.replay&&state.remainingCount===0&&!state.picked;
+ const tools=editable?'<div class="case-tools">'+(fresh.some(x=>x.id!==t.id)?'<button class="textbtn" data-act="random">'+icon('shuffle')+'Shuffle</button>':'')+'<button class="textbtn" data-act="cases">'+icon('book')+'Browse</button></div>':'';
+ return '<section class="case">'+(exhausted?'<h3>All played!</h3><p>Choose a new location or pick a brief to replay.</p>':
+ '<h3>'+esc(t.title)+'</h3><p>'+esc(t.brief)+'</p>'+rule(t))+
+ '<div class="case-info"><span class="meta">'+(exhausted?'':state.replay?'Played':t.level?'Level '+t.level:'Custom')+'</span>'+tools+'</div></section>';
 }
 function placeMap(){
- const n=zoneCases().length;
- return '<div class="atlas"><div class="atlashead"><div class="select"><select aria-label="Jurisdiction" id="zone" '+(!isHost()?'disabled':'')+'><option value="">Worldwide</option>'+Object.entries(regions).map(([id,name])=>'<option value="'+id+'" '+(state.zone===id?'selected':'')+'>'+name+'</option>').join('')+'</select>'+icon('down')+'</div><span class="meta">'+n+(n===1?' case':' cases')+'</span></div><div class="globe">'+worldMap(state.zone)+'</div><p class="meta">'+(isHost()?'Select a location to play its cases.':'The host selects the location.')+' Rules are simplified for play.</p></div>';
+ const n=state.remainingCount??zoneCases().length;
+ return '<div class="atlas"><div class="atlashead"><div class="select"><select aria-label="Jurisdiction" id="zone" '+(!isHost()?'disabled':'')+'><option value="">Worldwide</option>'+Object.entries(regions).map(([id,name])=>'<option value="'+id+'" '+(state.zone===id?'selected':'')+'>'+name+'</option>').join('')+'</select>'+icon('down')+'</div><span class="meta">'+n+' unplayed</span></div><div class="globe">'+worldMap(state.zone)+'</div></div>';
 }
 function soloTeams(){
- return '<div class="pick"><div class="eyebrow">Play as</div><div class="teams">'+['B','A'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+(t==='B'?'Contractee':'Contractor')+'</b><small>'+(t==='B'?'Find the gaps':'Write the rules')+'</small></span></button>').join('')+'</div></div>';
+ return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+(t==='B'?'Find loopholes':'Write the clause')+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
 }
 function lobby(){
  const host=isHost(),ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away)),bot=state.solo;
- const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per hunt</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
- return '<section class="panel lobby"><div class="lobbyhd"><div><span class="eyebrow">'+(single?bot?'Single player':'Pass and play':'Room code')+'</span><h2>'+(single?'Choose your case':'<button class="roomcode" data-act="copyCode">'+code+icon('copy')+'</button>')+'</h2></div>'+(single?'':btn('Copy invite link','invite','small lilac','link'))+'</div>'+(!single?'<div class="net meta" id="status">'+esc(peerStatus().message)+'</div>':'')+
- '<div class="setupgrid">'+placeMap()+'<div class="casecol">'+topicCard(host)+(host&&zoneCases().length>1?'<button class="textbtn shuffle" data-act="random">'+icon('dice')+'Another case</button>':'')+'</div></div>'+
- '<div class="setupbottom">'+(bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>')+'<div class="startblock">'+clockControl+(host?btn('Start game','start','full','',ready?'':'disabled'):'<p class="meta">Waiting for the host to start…</p>')+(host&&!ready?'<p class="meta center">Invite a friend to fill the other team.</p>':'')+'</div></div>'+(bot?'<p class="botnote meta">Play against the '+(bot==='B'?'owl':'raccoon')+'. AI checks each move on your device. First use may download about 550 MB. No API key or subscription.</p>':'')+'</section>';
+ const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per round</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
+ return '<section class="panel lobby"><div class="lobbyhd"><h2>'+(single?bot?'Single player':'Pass and play':'<button class="roomcode" data-act="copyCode" aria-label="Copy room code '+code+'">'+code+icon('copy')+'</button>')+'</h2>'+(single?'':btn('Copy invite link','invite','small quiet','link'))+'</div>'+(!single?'<div class="net meta" id="status">'+esc(peerStatus().message)+'</div>':'')+
+ '<div class="setupgrid">'+placeMap()+topicCard(host)+'</div>'+
+ '<div class="setupbottom">'+(bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>')+'<div class="startblock">'+clockControl+(host?btn(state.replay?(state.picked?'Replay brief':'Choose replay'):'Start game','start','full','',ready?'':'disabled'):'<p class="meta">Waiting for the host…</p>')+'</div></div>'+(bot?'<p class="botnote meta">The first AI check may download about 550 MB.</p>':'')+'</section>';
 }
 function remaining(){return Math.max(0,Math.ceil((state.phase==='hunt'?state.until-Date.now()-delta:state.left)/1000))}
-let lastTick=0;
 function tick(){
  if(!state||!$('#clock'))return;
- const n=remaining();$('#clock').textContent=timeString(n);$('#clock').classList.toggle('urgent',state.phase==='hunt'&&n<=15);
- if(n!==lastTick&&state.phase==='hunt'&&n<=5&&n>0)beep('tick');lastTick=n;
+ const n=remaining();$('#clock').textContent=timeString(n);
+ $('#clock').parentElement.classList.toggle('urgent',state.phase==='hunt'&&n<=10);
 }
-function clock(){return ['draft','over'].includes(state.phase)?'':'<span class="clock">'+icon('time')+'<span id="clock">'+timeString(remaining())+'</span>'+(state.phase!=='hunt'?'<small>Paused</small>':'')+'</span>'}
-function quote(label,text,style=''){return '<div class="quote '+style+'"><span class="eyebrow">'+label+'</span><p>'+esc(text)+'</p></div>'}
+function clock(){
+ return ['draft','over'].includes(state.phase)?'':'<span class="clock">'+icon('time')+'<span id="clock">'+timeString(remaining())+'</span>'+(state.phase!=='hunt'?'<small>Paused</small>':'')+'</span>';
+}
+function quote(label,text,style=''){
+ return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
+}
 function roundView(){
- const r=state,p=r.phase,my=active(),role=sideFor(r),step=r.rounds.length;
- let out='<div class="between turn"><div class="side">'+portrait(role)+'<span><strong>'+teams[role]+'</strong><span class="meta">'+(r.solo?(p==='appeal'?'AI review':p==='ruling'?'Final ruling':my?'Your turn':'Computer’s turn'):single?'Pass to this team':my?'Your turn':'Their turn')+'</span></span></div>'+clock()+'</div>'+topicCard();
- const wait=t=>'<div class="wait"><i></i>'+t+'</div>';
+ const r=state,p=r.phase,my=active(),role=sideFor(r),step=r.rounds.length,t=r.topic;
+ const title=p==='draft'?(step?'Close the loophole.':'Put it in writing.'):
+   p==='hunt'?(my?'How would you get round it?':'Will it hold?'):p==='review'?'Does it count?':p==='reject'&&!r.solo?'The Client objects.':
+   p==='ruling'?(r.verdict.valid?'That counts.':'The clause holds.'):(p==='robotError'||p==='reject'?'Review paused.':'AI review');
+ const waiting=text=>'<div class="wait" role="status"><i></i>'+text+'</div>';
+ let out='<div class="between turn"><span>'+esc(t.title)+'</span>'+clock()+'</div>'+
+ '<h2'+(['hunt','ruling'].includes(p)?' class="italic"':'')+'>'+title+'</h2>'+
+ '<p class="brief">'+esc(t.brief)+'</p>'+rule(t);
  if(p==='draft'){
-   if(step)out+=quote('Loophole to close',r.rounds.at(-1).move,'accent');
-   if(my)out+=field('draft',step?'Revise the contract':'Write the contract',1200,'Write the rules that protect the goal…',r.contract,5)+'<div class="foot"><span class="meta">Publishing starts the clock.</span>'+btn('Publish contract','publish')+'</div>';
-   else out+=(step?quote('Previous contract',r.contract):'')+wait(step?'Contractors are closing the gap…':'Contractors are writing the rules…');
+   if(step)out+=quote('Loophole',r.rounds.at(-1).move,'accent');
+   if(my)out+=field('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Client’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   else out+=(step?quote('Previous clause',r.contract):'')+waiting('The Client is drafting…');
    return out;
  }
- out+=quote('Current contract',r.contract);
- if(p==='robotError')return out+'<p class="hint">The computer couldn’t connect to its local model. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
+ out+=quote('Clause',r.contract,'clause');
+ if(p==='robotError')return out+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='hunt'){
-   if(my)out+=field('move','Find a loophole',400,'How can you follow the wording but defeat the goal?')+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit loophole','submit')+'</div>';
-   else out+=wait(r.solo?'<span id="thinking">The raccoon is looking for a loophole…</span>':'Contractees are looking for a loophole…');
+   if(my)out+=field('move','Your loophole',400,'Find a gap in the wording…')+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
+   else out+=waiting('<span id="thinking">The Company is looking for a loophole…</span>');
    return out;
  }
- out+=quote('Proposed loophole',r.move,'accent');
+ out+=quote('Loophole',r.move,'accent');
  if(p==='review'){
-   if(my)out+='<p class="hint">Does it obey the exact wording, defeat the goal and use a new gap?</p>'+field('reason','Reason if rejecting',350,'Quote the rule it breaks or explain why it fails.', '',2)+'<div class="actions">'+btn('Reject','reject','quiet','x')+btn('Accept loophole','accept','','check')+'</div>';
-   else out+=wait('Contractors are reviewing the move…');
+   if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('That counts','accept','positive','check')+'</div>';
+   else out+=waiting('The Client is deciding…');
    return out;
  }
- if(r.objection)out+=quote('Rejection',r.objection,'objection');
- if(p==='reject'&&r.solo)return out+'<p class="hint">'+esc(r.aiError||'Review paused. Resume when you are ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge','','gavel')+'</div>';
+ if(r.objection)out+=quote('Objection',r.objection,'objection');
+ if(p==='reject'&&r.solo)return out+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  if(p==='reject'){
-   if(my)out+='<p class="hint">'+(r.aiError?esc(r.aiError):'Accept and retry with your remaining time, or ask the AI for a final ruling.')+'</p><div class="actions">'+btn('Accept rejection','retry','quiet')+btn('Contest with AI','appeal','','gavel')+'</div>';
-   else out+=wait('Contractees can accept or contest the rejection…');
+   if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept & retry','retry','quiet')+btn('Ask for a ruling','appeal','','gavel')+'</div>';
+   else out+=waiting('The Company can retry or appeal…');
  }else if(p==='appeal'){
-   out+='<div class="wait"><i></i><span id="progress">'+esc(progressText||'The AI judge is deliberating…')+'</span></div>'+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
+   out+=waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out+=quote('AI ruling · '+(r.verdict.valid?'Loophole allowed':r.solo?'Move denied':'Rejection upheld'),r.verdict.reason,'ruling');
-   out+=(my||r.solo)?btn(r.verdict.valid?'Advance one step':'Resume hunt','continue','full'):wait('Waiting for the contractees to continue…');
+   out+='<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>';
+   out+=(my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Company…');
  }
  return out;
 }
-function gameScreen(){
+function gameScreen(moved=false){
  const r=state,pos=r.rounds.length,ended=r.phase==='over',msg=r.chat.at(-1),unread=msg&&msg.at>lastSeenChat&&msg.id!==selfId;
- return '<div class="match"><aside class="panel trail"><div class="between"><strong>'+(ended?'Final board':'Round '+(pos+1))+'</strong><span class="badge">'+pos+' / 5</span></div>'+board(pos)+'<div class="mini">'+(r.solo?'You · '+teams[r.solo]:single?'One device':esc(player()?.name)+' · '+teams[player()?.team])+'</div><div class="strip">'+btn('History','history','small quiet','history')+(!single?btn('Team'+(unread?' •':''),'chat','small quiet','chat'):'')+'</div></aside><section class="panel play">'+(ended?'<div class="ending">'+portrait(r.win)+'<span class="eyebrow">Final verdict</span><h2>'+(r.solo?(r.solo===r.win?'You win!':'Computer wins!'):teams[r.win]+' win!')+'</h2><p>'+esc(r.reason)+'</p>'+sourceNote(r.topic)+(r.verdict&&r.win==='B'?quote('AI ruling',r.verdict.reason):'')+(isHost()?btn('Play again','reset','full'):'<p class="meta">Waiting for the host to start a rematch.</p>')+btn('Back to menu','leave','quiet full')+'<button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button>'+'</div>':roundView())+'</section></div>';
+ const side=r.solo||(single?(ended?r.win:sideFor(r)):player()?.team);
+ const who=single&&!r.solo?teams[side]:teams[side]+' · '+(ended?pos+'/5':r.phase==='appeal'||r.phase==='ruling'?'Round '+(pos+1):active()?'Your turn':r.solo?'Computer’s turn':'Their turn');
+ const wide=ended||r.phase==='ruling'||(r.phase==='draft'&&pos>0);
+ const track='<div class="match-head"><span class="identity">'+portrait(side)+who+'</span><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>'+board(pos,wide,moved&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Client wins.':'The Company wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
+   '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
+ return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
 }
-
+function validateAction(){
+ for(const [id,name,min] of [['draft','publish',5],['move','submit',4],['reason','reject',4]]){
+   const field=$('#'+id),button=$('[data-act="'+name+'"]');
+   if(!field||!button)continue;
+   const val=field.value.trim();
+   const repeated=id==='draft'?state.rounds.some(a=>normal(a.contract)===normal(val)):id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
+   button.disabled=val.length<min||!!repeated;
+   button.title=repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':'';
+ }
+}
+function playedKey(){return 'played:'+accountId}
+function playedIds(){
+ let stored=[];
+ try{const a=JSON.parse(safeGet(playedKey(),'localStorage'));if(Array.isArray(a))stored=a}catch{}
+ // Existing Firebase results have unique titles and regions, including pre-redesign games.
+ const games=new Set(Object.values(accountData?.games||{}).map(g=>g.title+'|'+g.region));
+ const ids=new Set(stored);
+ for(const b of briefs)if(games.has(b.title+'|'+(b.zone||'Worldwide')))ids.add(b.id);
+ return [...ids].filter(id=>briefsById.has(id));
+}
+function rememberBrief(){
+ if(!accountId||state.phase==='lobby'||!state.topic?.id||!briefsById.has(state.topic.id))return;
+ const ids=new Set(playedIds());ids.add(state.topic.id);
+ save(playedKey(),JSON.stringify([...ids]),'localStorage');
+}
 function historyLog(){
  dialog('Match history',state.attempts.length?state.attempts.slice().reverse().map((a,i)=>'<div class="record"><h3>Step '+a.step+' · '+(a.valid?'Accepted':'Rejected')+'</h3>'+quote('Contract',state.rounds[a.step-1]?.contract||state.contract)+quote('Attempt',a.move,'accent')+(a.objection?quote('Objection',a.objection):'')+(a.judgment?quote('AI ruling',a.judgment):'')+'</div>').join(''):'<p>Your reviewed moves and contract revisions will appear here.</p>','history','wide');
 }
@@ -474,18 +534,19 @@ function render(previous){
  const changed=previous?.turn!==state.turn;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
+   if(previous?.gameId!==state.gameId||!previous)rememberBrief();
    if(modal.open)closeModal();
    window.scrollTo(0,0);
-   if(state.phase==='over'){beep('win');recordResult(state)}else if(previous?.rounds.length<state.rounds.length)beep('step');
+   if(state.phase==='over'){if(previous)beep('win');recordResult(state)}
    if(state.phase!=='appeal'){controller?.abort();controller=null;progressText=''}
  }
  document.body.className=state.phase==='lobby'?'waiting':'playing';head();
  if(mode==='chat')chatMessages();
- main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
+ main.innerHTML=state.phase==='lobby'?lobby():gameScreen((previous?.rounds?.length||0)<state.rounds.length);
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
- tick();if(changed)driveSolo();
+ tick();validateAction();if(changed)driveSolo();
 }
 function remember(){
  if(!state)return;
@@ -511,9 +572,9 @@ async function launch(join,local,solo=false){
  single=local;code=join?$('#code').value.trim().toUpperCase():makeCode();
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
  token=uid();busy=true;
- const submitBtn=$('#enter .btn');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Connecting…'}
+ const submitBtn=$('#enter .btn')||$('#modal [data-act=create]');if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='Connecting…'}
  try{
-   const reply=await network({action:join?'join':'create',single,solo,code,token,name:nickname,photo:accountData.photo});
+   const reply=await network({action:join?'join':'create',single,solo,code,token,name:nickname,photo:accountData.photo,played:playedIds()});
    if(reply?.error)throw new Error(reply.error);
    closeModal();update(reply);
  }catch(e){
@@ -590,32 +651,44 @@ function handle(action,b){
   case 'saveTopic':act('topic',{title:$('#ctitle').value,brief:$('#cgoal').value});break;
   case 'topic':act('topic',{id:b.dataset.id});break;
   case 'random':{
-    let pool=zoneCases().filter(x=>!$('#subject')?.value||x.subject===$('#subject').value);if(pool.length>1)pool=pool.filter(x=>x.id!==state.topic.id);
-    act('topic',{id:pool[Math.floor(Math.random()*pool.length)].id});break;
+    if($('#search')?.value.trim()){
+      const options=[...modal.querySelectorAll('[data-act="topic"]')].map(x=>x.dataset.id);
+      const pool=options.length>1?options.filter(id=>id!==state.topic.id):options;
+      if(pool.length)act('topic',{id:pool[Math.floor(Math.random()*pool.length)]});
+    }else act('random',{subject:$('#subject')?.value||''});
+    break;
   }
+  case 'start':
+    if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
+    if(state.replay&&!state.picked&&zoneCases().every(x=>state.unavailable.includes(x.id))){cases();break}
+    act('start',{id:state.topic.id,replay:state.replay});break;
+  case 'object':
+    dialog('Your objection',field('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
+    $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
   case 'quit':quit();break;
   case 'publish':act('publish',{text:$('#draft').value});break;
   case 'submit':act('submit',{text:$('#move').value});break;
   case 'reject':act('reject',{text:$('#reason').value});break;
-  case 'appeal':confirmChoice('Contest the rejection?','The AI ruling is final for this attempt. Your device reviews the goal, contract and challenge locally. If your browser has no ready AI, the first appeal may download about 550 MB. Small models can misread a clause. Use Wi-Fi. The clock stays paused.','judge','Ask the judge');break;
+  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move. The first check may download about 550 MB.','judge','Ask for a ruling');break;
   case 'judge':appeal();break;
   case 'cancel':act('cancel');break;
-  case 'giveup':confirmChoice('Concede the match?','The contractors will win immediately.','concede','Concede');break;
+  case 'giveup':confirmChoice('Concede the match?','The Client will win.','concede','Concede');break;
   case 'concede':act('giveup');break;
   case 'history':historyLog();break;
   case 'chat':teamChat();break;
-  case 'accept':case 'retry':case 'continue':case 'start':case 'reset':act(action);break;
+  case 'accept':case 'retry':case 'continue':case 'reset':act(action);break;
  }
 }
+document.addEventListener('input',validateAction);
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');
- if(b){if(b.dataset.act!=='sound')beep();handle(b.dataset.act,b)}
+ if(b&&!b.disabled){handle(b.dataset.act,b)}
  if(e.target===modal&&modal.open){const rect=modal.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closeModal()}
 });
 document.addEventListener('submit',async e=>{
- e.preventDefault();beep();
+ e.preventDefault();
  if(e.target.id==='enter')launch(!!$('#code'),false);
  if(e.target.id==='send'){const input=$('#note');if(await act('chat',{text:input.value})){input.value='';input.focus()}}
 });
@@ -634,9 +707,9 @@ async function restoreGame(){
      code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;
      if(prior.host){
        match=JSON.parse(safeGet('host'));check(match?.code===code);
-       const res=single?dispatch({action:'state',code,token}):await remoteCall({action:'create',code,token,restore:true});
+       const res=single?dispatch({action:'create',code,token,restore:true,played:playedIds()}):await remoteCall({action:'create',code,token,restore:true,played:playedIds()});
        update(res);
-     }else update(await remoteCall({action:'join',code,token,name:prior.name}));
+     }else update(await remoteCall({action:'join',code,token,name:prior.name,played:playedIds()}));
      if(!state.solo&&state?.phase==='appeal'&&state.juror===selfId)await act('cancel');
      return;
    }catch{quit();toast('The room could not be restored. Join again or start a new game.')}

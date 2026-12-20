@@ -1,4 +1,5 @@
 const shapes={
+ arrow:'M3 12h18m-7-7 7 7-7 7', shuffle:'M3 6h2c5 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3',
  solo:'M12 3a4 4 0 1 1-.01 0 M5 21v-2a7 5 0 0 1 14 0v2z',
  book:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
  volume:'M3 9h4l5-4v14l-5-4H3z M15.5 9q3 3 0 6 M18 5.5q6.5 6.5 0 13',
@@ -14,59 +15,85 @@ const shapes={
  dice:'M3 3h18v18H3z M8 8h.1 M16 8h.1 M12 12h.1 M8 16h.1 M16 16h.1',
  down:'M6 9l6 6 6-6',flag:'M5 21V3 Q9 1 13 4T21 4v10q-4 2-8 0T5 14',
 };
-function icon(n){return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(n==='add'?3:2)+'" aria-hidden="true"><path d="'+shapes[n]+'"/></svg>'}
+function icon(n){return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+(n==='add'?2:1.8)+'" aria-hidden="true"><path d="'+shapes[n]+'"/></svg>'}
 function logotype(){
-  const tiles={
-  L:['1111000','0110000','0110000','0110000','0110000','0110000','0110011','0110011','1111111'],
-  O:['0111110','1100011','1100011','1100011','1100011','1100011','1100011','1100011','0111110'],
-  P:['1111110','0110011','0110011','0110011','0111110','0110000','0110000','0110000','1111000'],
-  H:['1110111','1100011','1100011','1100011','1111111','1100011','1100011','1100011','1110111'],
-  E:['1111111','0110011','0110000','0110100','0111100','0110100','0110000','0110011','1111111']};
-  let d='';
-  [...'LOOPHOLE'].forEach((letter,i)=>tiles[letter].forEach((row,y)=>{
-    for(let x=0;x<row.length;x++)if(row[x]==='1'){
-      let start=x;while(row[x+1]==='1')x++;
-      let length=(x-start+1)*10;
-      d+='M'+(i*82+start*10+10)+' '+(10+y*11)+'h'+length+'v11h-'+length+'z';
-    }
-  }));
-  return '<svg class="logo" role="img" aria-label="Loophole" viewBox="0 0 666 139"><defs><linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="109"><stop stop-color="#fff6ce"/><stop offset=".49" stop-color="#ffe9a1"/><stop offset=".50" stop-color="#ffd16e"/><stop offset=".94" stop-color="#ffbd52"/><stop offset=".95" stop-color="#f38942"/></linearGradient><path id="letters" d="'+d+'"/></defs><g stroke-linejoin="miter" stroke="#281337" stroke-width="15"><use href="#letters" y="14"/><use href="#letters"/></g><use href="#letters" fill="#b34342" y="10"/><use href="#letters" fill="#fff9d9"/><use href="#letters" fill="url(#ink)" y="4"/></svg>';
+ return '<span class="logo">Loophole<span>.</span></span>';
 }
-function scales(){
- return '<svg class="scales" aria-hidden="true" viewBox="0 0 178 36" fill="#ffe194" stroke="#381b48" stroke-width="2" paint-order="stroke fill"><path d="M11 17h46v2H11z M121 17h46v2h-46z M5 14l4 4-4 4-4-4z M173 14l4 4-4 4-4-4z M87 2h4v4h-4zM87 8h4v20h-4zM72 9h34v3H72zM83 28h12v3H83zM80 31h18v2H80z"/><path d="M67 22l6-11 6 11m20 0 6-11 6 11" stroke="#ffe194" stroke-width="1.7" fill="none"/><path d="M65 21h16v3h-3v2H68v-2h-3zM97 21h16v3h-3v2h-10v-2h-3z"/></svg>'
+function portrait(side){
+ return '<span aria-hidden="true" class="portrait p'+side+'">'+icon(side==='A'?'edit':'search')+'</span>';
 }
-function portrait(team){return '<span aria-hidden="true" class="portrait p'+team+'"></span>'}
-function board(step){
-  let path='M54 292 H204 A58 58 0 0 0 204 176 H82 A58 58 0 0 1 82 60 H237';
-  let points=[[54,292],[207,292],[251,200],[82,176],[54,67],[231,60]];
-  let xy=points[step];
-  let lines=points.map(([x,y],i)=>'<g transform="translate('+x+' '+y+')" class="tile '+(i<=step?'done':'')+'"><circle cy="4" r="24" fill="#211233"/><circle r="23" class="stone"/><text y="7" text-anchor="middle">'+(i===0?'S':i)+'</text></g>').join('');
-  let pin='<g class="pawn" style="transform:translate('+xy[0]+'px,'+xy[1]+'px)"><g class="float"><path fill="#20122b" d="M-24 -22h10v5H14v-5H24v28h-5v6h-9v5H-10v-5h-9V6h-5Z"/><path fill="#ae9bb5" d="M-20 -17h5v5H15v-5h5v17h-40Z"/><path fill="#fff0cb" d="M-19 -6h12v5H7v-5H19v4H11v5H-11v-5h-8ZM-11 6H11v4H6v4H-6v-4h-5Z"/><path fill="#ffbf48" d="M-13 0h5v4h-5zM8 0h5v4H8z"/><path fill="#251735" d="M-4 5h8v4h-8Z"/></g></g>';
-  return '<svg class="board" viewBox="-10 0 308 337" role="img" aria-label="'+step+' of five steps completed"><g stroke-linecap="round" fill="none"><path d="'+path+'" stroke="#170f27" stroke-width="28"/><path d="'+path+'" stroke="#776186" stroke-width="20"/><path d="'+path+'" stroke="#c3a4be" stroke-dasharray="4 10" stroke-width="3"/><path d="'+path+'" pathLength="100" stroke="#ffc04f" stroke-width="15" stroke-dasharray="'+[0,23,42,64,81,100][step]+' 100"/></g>'+lines+'<path fill="#ff815f" stroke="#241330" stroke-width="3" d="M251 45V5l28 9-28 10"/><text class="bdlabel" x="198" y="22">FINISH</text><text class="bdlabel" x="28" y="333">START</text>'+pin+'</svg>';
+const sparkle='<path d="M10 0Q10 10 20 10Q10 10 10 20Q10 10 0 10Q10 10 10 0Z"/>';
+function stars(){
+ return '<span class="stars" aria-hidden="true">'+Array.from({length:5},()=>'<svg viewBox="0 0 20 20">'+sparkle+'</svg>').join('')+'</span>';
+}
+// A three-panel example in pen and ink.
+function stripArt(item){
+ const artwork={
+  lawn:'<path d="M17 61h126M24 53l4 8 4-9m13 3 3 6 3-7m56-2 3 8 5-8m15 1 3 8 5-9"/>'+
+    '<path d="M38 35h84v5H38zm0 13h84v5H38z" fill="var(--paper)"/>'+
+    [40,57,74,91,108].map(x=>'<path transform="translate('+x+' 0)" d="M0 60V27l5-6 5 6v33z" fill="var(--paper)"/>').join('')+
+    '<path fill="var(--mint)" d="M60 60l-3-7q5 0 8 6l3-11 3 10q2-5 7-6l-3 8m18 0-2-6 6 5 5-9-1 10"/><path d="M29 26v-8m-4 4h8m97 17v-9m-4 4h8"/>',
+  sign:'<g transform="rotate(7 80 58)"><path fill="var(--paper)" d="M78 61V32h4v29"/><circle cx="80" cy="24" r="19" fill="var(--paper)"/><circle cx="80" cy="24" r="16" stroke="var(--blue)" stroke-width="2.6"/><path d="M76 33V16h5a5 5 0 0 1 0 10h-5" stroke-width="3.4"/><path d="M68 12l24 24" stroke="var(--blue)" stroke-width="2.7"/></g><path d="M46 61h68m-72 0h-6m81 0h6M57 53l5 7 2-9m32 2 2 8 6-6"/>',
+  car:'<path d="M7 48h21M16 41h18M19 54h5M9 55h4"/>'+
+    '<g transform="rotate(-5 88 44)"><path d="M36 54v-9l4-8 14-2 16-18q2-2 7-2h21q5 0 8 4l14 16 19 5q6 2 6 8v6z" fill="var(--gold)" stroke-width="2.5"/>'+
+    '<path d="M63 34l12-14h10v14zm28-14h8l13 14H91Z" fill="var(--paper)"/>'+
+    '<path d="M36 47h5m94-4 9 4M93 39h6M45 36l-1 6h-6M32 53h9m99-1h8"/>'+
+    [58,124].map(x=>'<circle cx="'+x+'" cy="54" r="10" fill="var(--ink)"/><circle cx="'+x+'" cy="54" r="4.5" fill="var(--paper)"/>').join('')+'</g>'
+ };
+ return '<svg aria-hidden="true" class="strip-art" viewBox="0 0 160 73" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">'+artwork[item]+'</svg>';
+}
+function exampleStrip(){
+ return '<section aria-label="An example loophole" class="comic">'+
+   '<div><p>“Keep cars off<br>my lawn.”</p>'+stripArt('lawn')+'</div>'+
+   '<div><p>“No <span class="under">parking</span><br>on the lawn.”</p>'+stripArt('sign')+'</div>'+
+   '<div><p><em>“I’m on my<br>seventh lap.”</em></p>'+stripArt('car')+'</div></section>';
+}
+function board(step,wide=false,moved=false){
+ const title=step+' of five steps completed';
+ if(!wide)return '<div role="img" aria-label="'+title+'" class="track">'+Array.from({length:6},(_,n)=>
+    '<span class="'+(n===step?'current':n<step?'taken':'')+'">'+(n===step?portrait('B'):n===0?'Start':n)+'</span>').join('')+'</div>';
+ // Sample both edges along the normal, keeping the ribbon an even width.
+ const point=(t,offset=0)=>{
+   const a=t*Math.PI/3, slope=-46*Math.PI/300*Math.cos(a), d=offset/Math.sqrt(1+slope*slope);
+   return [45+t*100-slope*d,102-46*Math.sin(a)+d].map(n=>n.toFixed(1));
+ };
+ const colours=['pink','mint','gold','blue','paper','mint'];
+ const path=colours.map((c,i)=>{
+   const edge=n=>Array.from({length:21},(_,k)=>point(i+k/20,n));
+   const p=edge(-41).concat(edge(41).reverse()).join('L');
+   const ink=c==='blue'?'paper':'ink';
+   return '<path d="M'+p+'Z" fill="var(--'+c+')" stroke="var(--ink)" stroke-width="2"/>'+
+    (i===step?'':'<text transform="translate('+point(i+.5)+') rotate('+(-23*Math.cos((i+.5)*Math.PI/3))+')" fill="var(--'+ink+')" text-anchor="middle" y="'+(i?14:7)+'" class="'+(i?'num':'origin')+'">'+(i||'Start')+'</text>');
+ }).join('');
+ const pos=point(step+.5);
+ return '<svg class="ribbon" viewBox="0 0 690 206" role="img" aria-label="'+title+'">'+path+
+ '<g transform="translate('+pos+')">'+(moved?'<animateTransform attributeName="transform" type="translate" dur=".32s" from="'+point(step-.5)+'" to="'+pos+'"/>':'')+
+ '<rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--paper)" stroke-width="7"/><rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/><text x="0" y="8" text-anchor="middle" fill="var(--ink)" font-size="23" font-weight="800">'+step+'</text></g>'+
+ '<g fill="var(--blue)" transform="translate(42 20)">'+sparkle+'</g><g fill="var(--mint)" transform="translate(155 156)">'+sparkle+'</g><g fill="var(--pink)" transform="translate(480 50)">'+sparkle+'</g><g fill="var(--gold)" transform="translate(580 38)">'+sparkle+'</g></svg>';
 }
 
 
-// The map is a schematic location picker. Stepped coastlines are drawn from
-// hand-traced longitude/latitude outlines, with no political boundary claims.
+// A schematic location picker. The coastlines trace land, not political borders.
 function worldMap(selected) {
   const locations = [
-    // Code, name, longitude, latitude, badge position
-    ['US','United States',-99,39,119,132],
-    ['CA','Canada',-106,55,197,46],
-    ['UK','United Kingdom',-4,56,303,33],
-    ['EW','England and Wales',-1,52,298,88],
-    ['EU','European Union',12,51,425,46],
-    ['FR','France',2,46,349,120],
-    ['ZA','South Africa',25,-29,460,292],
-    ['IN','India',78,22,480,176],
-    ['SG','Singapore',104,1,533,222],
-    ['HK','Hong Kong',114,22,577,107],
-    ['PH','Philippines',122,13,639,158],
-    ['AU','Australia',135,-25,593,295],
-    ['NZ','New Zealand',173,-42,692,249]
+    // Code, accessible name, longitude, latitude, label centre
+    ['US','United States',-99,39,118,141],
+    ['CA','Canada',-106,55,201,51],
+    ['UK','United Kingdom',-4,56,317,36],
+    ['EW','England and Wales',-1,52,290,98],
+    ['EU','European Union',12,51,426,59],
+    ['FR','France',2,46,349,142],
+    ['ZA','South Africa',25,-29,460,301],
+    ['IN','India',78,22,475,173],
+    ['SG','Singapore',104,1,530,230],
+    ['HK','Hong Kong',114,22,573,109],
+    ['PH','Philippines',122,13,636,166],
+    ['AU','Australia',135,-25,586,299],
+    ['NZ','New Zealand',173,-42,684,255]
   ];
-  const px = lon => Math.round(360 + lon*1.94);
-  const py = lat => Math.round(198 - lat*2.38);
+  const px = lon => Math.round(360 + lon*1.9);
+  const py = lat => Math.round(212 - lat*2.42);
+  const ocean='#EAF4F6',land='#A8D8C1',ink='#192D45',blue='#3159B7',paper='#FFFEF9',gold='#FFD875';
   if(!worldMap.coast) {
     const shapes = [
       // Northern mainland, Arctic islands, Greenland
@@ -97,57 +124,56 @@ function worldMap(selected) {
       '113 -22 119 -19 123 -17 127 -14 131 -11 137 -12 140 -17 142 -10 146 -17 150 -22 153 -28 150 -35 147 -39 141 -38 136 -35 132 -32 126 -32 119 -35 115 -34 114 -29',
       '144 -41 149 -41 147 -44 145 -44','166 -46 171 -42 174 -40 173 -44 169 -47','173 -35 176 -38 179 -38 176 -41 174 -40'
     ];
-    // Fill in runs on a four-unit grid to keep the coast readable when scaled.
-    const land = Array.from({length:85},()=>new Uint8Array(180));
-    for(const shape of shapes){
-      const a=shape.split(' ').map(Number),pts=[];
-      for(let i=0;i<a.length;i+=2)pts.push([px(a[i]),py(a[i+1])]);
-      for(let row=0;row<land.length;row++){
-        const line=row*4+2,cross=[];
-        for(let i=0,j=pts.length-1;i<pts.length;j=i++){
-          const [x,y]=pts[i],[u,v]=pts[j];
-          if((y>line)!==(v>line))cross.push(x+(line-y)*(u-x)/(v-y));
-        }
-        cross.sort((a,b)=>a-b);
-        for(let k=0;k<cross.length;k+=2)
-          land[row].fill(1,Math.round(cross[k]/4),Math.round(cross[k+1]/4));
-      }
+    const lakes = [
+      '-92 47 -88 49 -84 47 -87 46', '-87 46 -85 45 -86 41 -87 42',
+      '-84 46 -82 46 -81 44 -82 43', '-83 42 -79 43 -81 42',
+      '47 46 51 47 52 45 50 41 54 39 53 37 49 38 49 41 47 43',
+      '30 0 34 0 34 -2 32 -3 31 -2', '33 -9 35 -11 35 -14 34 -13',
+      '104 52 109 56 110 54 107 52'
+    ];
+    // Round only the corners of the traced coast to preserve narrow straits.
+    function outline(coords) {
+      const values=coords.split(' ').map(Number), pts=[];
+      for(let i=0;i<values.length;i+=2)pts.push([px(values[i]),py(values[i+1])]);
+      const adjacent=([x,y],[u,v])=>{
+        const fraction=Math.min(.36,3.5/(Math.hypot(u-x,v-y)||1));
+        return [x+(u-x)*fraction,y+(v-y)*fraction].map(a=>+a.toFixed(1)).join(' ');
+      };
+      return pts.map((p,i)=> (i?'L':'M')+adjacent(p,pts.at(i-1))+
+        'Q'+p.join(' ')+' '+adjacent(p,pts[(i+1)%pts.length])).join('')+'Z';
     }
-    const coast=['','','',''];
-    for(let y=0;y<land.length;y++){
-      for(let x=0;x<180;x++){
-        if(!land[y][x])continue;
-        let end=x+1;
-        while(land[y][end])end++;
-        coast[0]+='M'+x*4+' '+y*4+'h'+(end-x)*4+'v4H'+x*4+'Z';
-        for(let k=x;k<end;k++){
-          const tone=!land[y-1]?.[k]?1:!land[y+1]?.[k]?2:((k*7+y*17)%41<2?3:0);
-          if(tone)coast[tone]+='M'+k*4+' '+y*4+'h4v4h-4Z';
-        }
-        x=end-1;
-      }
+    // Small maritime islands on the same projection.
+    for(const island of [
+      '-177 52 -174 53 -173 52 -176 51', '-172 53 -168 54 -168 53 -170 52',
+      '-158 22 -157 22 -157 21 -158 21','-156 20 -155 20 -155 19 -156 19',
+      '-8 61 -6 62 -6 61 -7 60','-19 29 -16 29 -15 28 -17 28',
+      '10 37 12 38 12 37 11 36','24 36 26 36 26 35 24 35','32 35 35 36 34 35 32 34',
+      '108 19 111 20 110 18 109 18', '124 -9 127 -8 126 -10 123 -10',
+      '166 -21 168 -22 166 -22 164 -20', '177 -18 179 -17 178 -19 177 -19'
+    ])shapes.push(island);
+    let texture='';
+    for(let row=0;row<6;row++)for(let col=0;col<8-row;col++){
+      texture+='<circle cx="'+(10+11*col)+'" cy="'+(349-11*row)+'" r="1.35"/>';
     }
-    const line=(x,y,w,h)=>'M'+x+' '+y+'l'+w+' '+h;
-    let grid='';
-    for(let x=0;x<720;x+=48)grid+=line(x,0,0,338);
-    for(let y=6;y<338;y+=48)grid+=line(0,y,720,0);
-    worldMap.coast='<rect width="720" height="338" fill="#281a42"/><path stroke="#52365e" opacity=".42" d="'+grid+'"/>'+
-      '<g shape-rendering="crispEdges"><path fill="#171332" transform="translate(0 5)" d="'+coast[0]+'"/>'+
-      coast.map((d,i)=>'<path fill="'+['#56808c','#88b1ad','#3e637a','#638f94'][i]+'" d="'+d+'"/>').join('')+
-      '<path fill="#281a42" d="M452 84h10v22h-6v-8h-4zM181 88h10v4h-10zm14 7h6v4h-6z"/></g>'+
-      '<g transform="translate(60 276)" fill="#ddaf89" opacity=".7"><circle r="18" stroke="#ab7c9a" stroke-width="2" fill="none"/><path d="M0-30 5-5 26 0 5 5 0 28-5 5-26 0-5-5z"/><path d="M0 0V-30L5-5 26 0ZM0 0V28L-5 5-26 0Z" fill="#95658a"/><circle r="3.5" fill="#291941"/><text text-anchor="middle" y="-35" font-size="14" font-weight="800">N</text></g>';
+    const star=(x,y,r,fill)=>'<path transform="translate('+x+' '+y+') scale('+r/10+')" fill="'+fill+'" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z"/>';
+    worldMap.coast='<rect width="720" height="360" fill="'+ocean+'"/>'+
+      '<g fill="'+blue+'" opacity=".16">'+texture+'<g transform="rotate(180 360 180)">'+texture+'</g></g>'+
+      '<path d="'+shapes.map(outline).join('')+'" fill="'+land+'" stroke="'+land+'" stroke-width="1.2" stroke-linejoin="round"/>'+
+      '<path d="'+lakes.map(outline).join('')+'" fill="'+ocean+'" stroke="'+ocean+'" stroke-width=".9"/>'+
+      star(76,223,10,gold)+star(96,232,5,blue)+star(289,269,7,blue)+
+      star(303,258,4,gold)+star(484,60,7,paper)+star(618,66,6,paper);
   }
-  const pins=locations.map(([id,name,lon,lat,x,y])=>{
-    const on=selected===id,dx=px(lon)-x,dy=py(lat)-y;
-    const gold=on?'#fff099':'#ffcf76',path='M-18-16H18V-12H22V12H18V16H-18V12H-22V-12H-18Z';
-    return '<g transform="translate('+x+' '+y+')" role="button" tabindex="0" aria-label="'+name+'" aria-pressed="'+on+'" data-act="pin" data-id="'+id+'" style="cursor:pointer;touch-action:manipulation"><title>'+name+'</title>'+
-      '<path d="M0 0L'+dx+' '+dy+'" stroke="#221534" stroke-width="5"/><path d="M0 0L'+dx+' '+dy+'" stroke="'+gold+'" stroke-width="2.5"/>'+
-      '<circle cx="'+dx+'" cy="'+dy+'" fill="'+gold+'" r="4" stroke="#241535" stroke-width="2"/>'+
-      '<rect x="-26" y="-21" width="52" height="42" fill="transparent"/>'+
-      (on?'<path d="'+path+'" stroke="#fc829e" stroke-width="12" opacity=".75"/>':'')+
-      '<path d="'+path+'" stroke="#1a102a" stroke-width="6" transform="translate(0 2)"/>'+
-      '<path d="'+path+'" fill="'+(on?'#ffd35c':'#372246')+'" stroke="'+gold+'" stroke-width="2.5"/>'+
-      '<text y="6.5" text-anchor="middle" font-family="monospace" font-size="20" font-weight="900" fill="'+(on?'#311735':'#fff0ca')+'" pointer-events="none">'+id+'</text></g>';
-  });
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 338" width="100%" role="group" aria-label="Choose a jurisdiction">'+worldMap.coast+pins.join('')+'</svg>';
+  const lines=[],pins=[];
+  for(const [id,name,lon,lat,x,y] of locations){
+    const on=selected===id,a=px(lon),b=py(lat);
+    lines.push('<path stroke="'+blue+'" stroke-linecap="round" stroke-width="1.9" d="M'+a+' '+b+'L'+x+' '+y+'"/>'+
+      '<circle cx="'+a+'" cy="'+b+'" r="3.5" fill="'+(on?gold:paper)+'" stroke="'+blue+'" stroke-width="2"/>');
+    pins.push('<g transform="translate('+x+' '+y+')" role="button" tabindex="0" aria-label="'+name+'" aria-pressed="'+on+'" data-act="pin" data-id="'+id+'" style="cursor:pointer;touch-action:manipulation">'+
+      '<title>'+name+'</title><circle r="29" fill="transparent"/>'+
+      (on?'<circle r="27" fill="'+gold+'"/>':'')+
+      '<path class="pin-disc" d="M-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0Z" fill="'+(on?blue:paper)+'" stroke="'+blue+'" stroke-width="2.5"/>'+
+      '<text y="6.6" text-anchor="middle" font-size="19" font-weight="800" letter-spacing="-.4" fill="'+(on?'#FFFFFF':ink)+'" pointer-events="none">'+id+'</text></g>');
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="100%" role="group" aria-label="Choose a jurisdiction" font-family="Nunito Sans, sans-serif">'+
+    worldMap.coast+'<g pointer-events="none">'+lines.join('')+'</g>'+pins.join('')+'</svg>';
 }

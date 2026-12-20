@@ -70,7 +70,7 @@
         }
 
         if (data.requestMove) {
-          postMessage({progress:'The raccoon is looking for a new gap…'});
+          postMessage({progress:'Looking for another loophole…'});
           const [answer]=await generator(data.messages,{max_new_tokens:46,do_sample:false});
           const last=answer.generated_text.at(-1);
           postMessage({move:last.role==='assistant'?last.content:''});

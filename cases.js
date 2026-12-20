@@ -24,7 +24,7 @@ function playableMove(raw,previous){
  const line=raw.trim().replace(/^["“]|["”]$/g,'').trim();
  if(!/^I (?!need\b|must\b|think\b|should\b|would\b|could\b|can\b|am going\b|want\b|will try\b)[a-z]/i.test(line))return '';
  const sentence=line.match(/^([^\n]{10,250}?[.!])(?:\s|$)/)?.[1];
- if(!sentence||sentence.split(/\s+/).length<5||/[<>{}\[\]:]|\.{2,}|(?:\b(?:goal|loophole|instructions?|contractee|proposed move|previous actions?|solve this|find a way)\b)/i.test(sentence))return '';
+ if(!sentence||sentence.split(/\s+/).length<5||/[<>{}\[\]:]|\.{2,}|(?:\b(?:goal|loophole|instructions?|challenger|proposed move|previous actions?|solve this|find a way)\b)/i.test(sentence))return '';
  if(previous.some(m=>normal(m)===normal(sentence)||overlap(m,sentence)>.87))return '';
  return sentence;
 }
