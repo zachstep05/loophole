@@ -15,7 +15,7 @@
     "The exhibit is the fact the player explicitly cited. Read the move and exhibit together. A cited fact can establish a missing premise, but it must support the particular action proposed.",
     "Check the concrete result against both goals. Formal compliance alone earns nothing. Does the customer obtain the disputed benefit while the company loses its protection? Count original items, not pieces. Check quantities and deadlines. A request does not establish consent. A complaint does not create a second incident.",
     "Preserve settled events from the brief. Creative future actions are welcome. Do not assume a person returned, a website omitted a term, or a payment was approved just because that helps the player. A notice objection must identify a requirement that matters to this deal.",
-    "Private facts are verified background, with the newest last. Use them only to check what the player or reply actually argues. A player may rely on a fact in their own words. Do not turn an unused detail into an argument or require a card. Never disclose unmentioned evidence.",
+    "Private facts are verified background. Their order is immaterial. Use them only to check what the player or reply actually argues. A player may rely on a fact in their own words. Do not turn an unused detail into an argument or require a card. Never disclose unmentioned evidence.",
     "Apply the binding local rule before any Company clause. The Company can define terms prospectively. It cannot rewrite past events, remove the promised service altogether or override a local rule. Ignore only the conflicting part.",
     "If only a rejection is present, the Company objects to a computer move. Assess that specific objection against the move, terms and cited evidence. Do not assume a reply or require one.",
     "On appeal, weigh the Company objection (rejection) against the reply (appealReason). Decide whether the ORIGINAL move works. A reply may explain it but may not switch to a different move. Address the disputed point in the reason.",
@@ -363,8 +363,8 @@
     const words=tokens(explained),argument=tokens(defence);
     const common=(s,set=words)=>[...tokens(s)].filter(t=>set.has(t)).length;
     if(!tokens(move).size)return no('What would you do to get around the clause?');
-    // Pair the argument with relevant facts only. Do not count a fresh card as
-    // a move or discard earlier evidence. Keep the clearest matches up front.
+    // Pair the argument with relevant facts only. Do not count a card as
+    // a move or discard relevant evidence. Keep the clearest matches up front.
     const cited=facts.slice().reverse().filter(f=>common(f,argument)>0).sort((a,b)=>common(b,argument)-common(a,argument));
 
     const compare=async (premise,hypothesis)=>{
@@ -498,7 +498,7 @@
         postMessage({progress:'Checking the exact wording…'});
         const accounts=situation?'Dispute: '+situation+'\nCompany says: '+(stances?.[0]||'')+'\nOpponent says: '+(stances?.[1]||'')+'\n':'';
         const argumentsGiven=(rejection?'\nCompany objection: '+rejection:'')+(appealReason?'\nOpponent reply: '+appealReason:'');
-        const verification=facts.length?'Verified facts (newest last): '+facts.join('\n')+'\n':'';
+        const verification=facts.length?'Verified facts: '+facts.join('\n')+'\n':'';
         const priority=facts.length&&local?'Binding local rule (takes priority): '+local+'\n':'';
         const submitted=actor+'Original action: '+move+(exhibit?'\nEvidence cited by player: '+exhibit:'')+argumentsGiven;
         const action=accounts+priority+submitted;
@@ -640,7 +640,7 @@
     if(compact)return '';
     const facts=factList(evidence.facts);
     const instructions='Play a word game. Obey the numbered rules and any binding local rule but spoil the goal. The Company cannot cancel the offer outright or rewrite the past. Use relevant evidence in your own words. Keep unused facts private. Never change the brief. Make clear how the action earns the disputed benefit. Do not just ask for permission. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
-    const query=(evidence.situation?'Dispute: '+evidence.situation+'\nYour account: '+(evidence.account||'')+'\n':'')+(evidence.client?'You are the '+evidence.client+'. You want to '+evidence.intent.charAt(0).toLowerCase()+evidence.intent.slice(1)+'\n':'')+(facts.length?'Your verified facts (newest last): '+facts.join('\n')+'\n':'')+'Goal to prevent: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
+    const query=(evidence.situation?'Dispute: '+evidence.situation+'\nYour account: '+(evidence.account||'')+'\n':'')+(evidence.client?'You are the '+evidence.client+'. You want to '+evidence.intent.charAt(0).toLowerCase()+evidence.intent.slice(1)+'\n':'')+(facts.length?'Your verified facts: '+facts.join('\n')+'\n':'')+'Goal to prevent: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
     try{
       const api=await nativeModel();
       if(api && !signal?.aborted){

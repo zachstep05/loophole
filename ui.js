@@ -302,65 +302,6 @@ function openProfile() {
 }
 
 
-const citedHint='The clause says “[exact words]”. This evidence shows [what changes].';
-// Drafts are editable, and bracketed prompts cannot be submitted as moves.
-function writingHint(room,id) {
- const n=room.rounds.length?1+(room.rounds.length-1)%4:0;
- if(id==='move'&&typeof selectedExhibit==='function'&&selectedExhibit())return citedHint;
- if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
- if(id==='appealReason')return 'I disagree because [why the objection misses your point].';
- if(!n&&room.topic?.id==='C-L05-16'&&id==='draft')return 'The €20 fee applies when [what counts as overweight] and [how we show the fee].';
- if(id==='draft')return [
-  'The '+challengerName(room.topic)+' must [required action] by [deadline].',
-  'This also applies when [gap from the last round].',
-  'In this clause, “[term]” means [precise meaning].',
-  'The '+challengerName(room.topic)+' must show [proof] before [event].',
-  'The '+challengerName(room.topic)+' must meet [condition] even if [exception].'
- ][n];
- const old=room.attempts.at(-1);
- if(old&&!old.valid&&old.step===room.rounds.length+1)return 'This follows “[exact words]” because [why it fits].';
- if(!n&&room.topic?.id==='C-L05-16'&&id==='move')return 'My booking showed [what I saw]. That matters because [which part of the clause it affects].';
- return [
-  'I can [your move] because the clause only says “[exact words]”.',
-  'I still meet [requirement] by [new approach].',
-  'I read “[term]” to mean [another meaning], so I can [your move].',
-  'I can do [required action] and still [unexpected result].',
-  'This time I use [new gap] to [your move].'
- ][n];
-}
-function blanks(field){
- if(!field?.value?.includes('['))return [];
- const prompts=field.id==='move'?[citedHint,
- 'I can [your move] because the clause only says “[exact words]”.',
- 'I still meet [requirement] by [new approach].',
- 'I read “[term]” to mean [another meaning], so I can [your move].',
- 'I can do [required action] and still [unexpected result].',
- 'This time I use [new gap] to [your move].',
- 'This follows “[exact words]” because [why it fits].',
- 'My booking showed [what I saw]. That matters because [which part of the clause it affects].'
- ].join(' '):writingHint(state,field.id);
- return [...field.value.matchAll(/\[[^\]\n]+\]/g)].filter(m=>prompts.includes(m[0]));
-}
-function selectPrompt(field,slot){
- if(slot)field.setSelectionRange(slot.index,slot.index+slot[0].length);
-}
-function useHint(button){
- const field=document.getElementById(button.getAttribute('aria-controls'));
- if(!field||button.hidden||field.dataset.hintUsed)return;
- if(!blanks(field).length){
-   const text=field.value+(field.value.trim()?'\n':'')+writingHint(state,field.id);
-   if(text.length>field.maxLength)return toast('Make a little space for the hint first.');
-   field.value=text;
- }
- field.dataset.hintUsed='true';
- button.hidden=true;
- rememberDraft(field);
- field.focus({preventScroll:true});
- selectPrompt(field,blanks(field)[0]);
- validateAction();
-}
-
-
 // Home shows the entire featured collection. Saved results move to the end.
 let shelf=null;
 function caseCard(t,index){
@@ -603,8 +544,7 @@ function quote(label,text,style=''){
 function matchBrief(t){
  const aim=state&&mySide(state)==='A'?t.brief:t.aim;
  return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+
-  (aim?'<p class="match-goal">'+esc(aim)+'</p>':'')+
-  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</aside>';
+  (aim?'<p class="match-goal">'+esc(aim)+'</p>':'')+'</aside>';
 }
 function citation(fact){
  return fact?'<div class="citation"><strong>Cited evidence</strong>'+esc(fact)+'</div>':'';
@@ -613,10 +553,9 @@ const writingActions={draft:'publish',move:'submit',reason:'reject',appealReason
 function writer(id,label,limit,placeholder,value='',rows=3){
  const saved=readDraft(),draft=saved?.field===id?saved:null;
  if(draft)value=draft.text;
- const used=draft?.hintUsed||blanks({id,value}).length>0;
- return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+(id==='draft'?'<span id="word-count">'+clauseWords(value)+' / 35 words</span>':'')+
- '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'"'+(used?' hidden':'')+'>'+icon('bulb')+'<span>Hint</span></button></div>'+
- '<textarea id="'+id+'"'+(used?' data-hint-used="true"':'')+' required minlength="'+(id==='draft'?5:4)+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
+ return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
+  (id==='draft'?'<span id="word-count">'+clauseWords(value)+' / 35 words</span>':'')+'</div>'+
+  '<textarea id="'+id+'" required minlength="'+(id==='draft'?5:4)+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 }
 function disputeDialog(appealing){
  const r=state;
@@ -637,7 +576,7 @@ function disputeDialog(appealing){
 function handover(){
  const mine=active();
  return '<section class="handover">'+icon('letter')+'<h2>'+(mine?'The clause is ready.':state.rounds.length?'Clause sent.':'Clause 1 is ready.')+'</h2>'+
- (mine?'<p>Reveal the clause and your evidence to start the clock.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
+ (mine?'<p>The clock starts when you reveal the clause.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
 }
 function faceDown(r){return r.phase==='sealed'}
 // Only public, revealed turns belong in the exchange. No team notes or drafts.
@@ -711,7 +650,7 @@ function targetClause(i){
  rememberDraft(field);
  const saved=readDraft(),choice=saved?.options?.[i];
  if(!saved)return;
- saved.clauseIndex=i;saved.text=choice?.text??state.clauses[i]??'';saved.hintUsed=!!choice?.hintUsed;
+ saved.clauseIndex=i;saved.text=choice?.text??state.clauses[i]??'';
  storeDraft(saved);
  const editor=$('#clause-editor');
  if(editor)editor.innerHTML=clauseEditor();
@@ -724,35 +663,32 @@ function selectedExhibit(){
  return saved?.field==='move'&&saved.exhibit&&evidenceFor(state).includes(saved.exhibit)?saved.exhibit:'';
 }
 function challengePlaceholder(){
- return selectedExhibit()?'How does this fact change what the clause allows?':'I can still … because the clause only says …';
+ return selectedExhibit()?'How does this fact support your argument?':'Make your case…';
 }
 function evidenceChoices(r){
  const cards=evidenceFor(r);
  if(!cards.length)return '';
- const selected=selectedExhibit(),index=selected?cards.indexOf(selected):cards.length-1;
- const row=i=>{
-   const cited=cards[i]===selected;
-   return '<div class="evidence-line"><span>'+esc(cards[i])+'</span>'+
-    '<button type="button" data-act="cite" data-index="'+i+'" aria-pressed="'+cited+'">'+(cited?'Remove':'Cite')+'</button></div>';
- };
- const others=cards.map((_,i)=>i===index?'':'<li>'+row(i)+'</li>').reverse().join('');
- return '<div class="exhibit'+(selected?' selected':'')+'"><strong>'+(selected?'Shared on submit':'Your evidence')+'</strong>'+row(index)+
-   (others?'<details class="earlier-evidence"><summary>'+(index===cards.length-1?'Earlier evidence':'Other evidence')+' ('+(cards.length-1)+')'+icon('down')+'</summary><ul>'+others+'</ul></details>':'')+'</div>';
+ const selected=selectedExhibit();
+ const rows=cards.map((fact,i)=>{
+   const cited=fact===selected;
+   return '<li class="evidence-line"><span id="fact-'+i+'">'+esc(fact)+'</span>'+
+    '<button type="button" data-act="cite" data-index="'+i+'" aria-describedby="fact-'+i+'" aria-pressed="'+cited+'">'+(cited?'Undo':'Cite')+'</button></li>';
+ });
+ return '<div class="exhibit"><div class="between"><strong>Your evidence</strong><span>Cite one if it helps</span></div>'+
+   '<ul>'+rows.join('')+'</ul></div>';
 }
 function chooseExhibit(index){
  const field=$('#move');
  if(!field||busy||state?.phase!=='hunt'||!active()||!Number.isInteger(index))return;
- const fact=evidenceFor(state)[index];
+ const cards=evidenceFor(state),fact=cards[index];
  if(!fact)return;
  const selected=fact===selectedExhibit()?'':fact;
  rememberDraft(field,selected);
- const panel=$('#evidence');
- if(panel){
-   const old=panel.getBoundingClientRect?.();
-   panel.innerHTML=evidenceChoices(state);
-   const next=panel.getBoundingClientRect?.();
-   if(old&&next&&old.top<0&&old.height>next.height)panel.scrollIntoView({block:'center'});
-   if(document.activeElement!==field)panel.querySelector('button')?.focus({preventScroll:true});
+ // Update the selection in place so none of the five facts move.
+ for(const button of main.querySelectorAll('[data-act="cite"]')){
+   const cited=cards[Number(button.dataset.index)]===selected;
+   button.setAttribute('aria-pressed',String(cited));
+   button.textContent=cited?'Undo':'Cite';
  }
  field.placeholder=challengePlaceholder();
  validateAction();
@@ -772,7 +708,6 @@ function roundView(){
  if(p==='draft'){
    if(!my)return waiting('The Company is writing the clause…');
    out=caption(r.rounds.at(-1)?.winner==='A'?'Your clause held.':step?'Close the loophole.':'Set the rule.');
-   if(!step)out+='<p class="draft-note">Keep the offer open. Respect the facts and the local rule.</p>';
    out+='<div id="clause-editor">'+clauseEditor()+'</div>';
  }else if(p==='hunt'){
    if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
@@ -780,15 +715,15 @@ function roundView(){
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
    out=caption(retryMove?'Revise your argument.':'Find a loophole.')+'<aside id="evidence">'+evidenceChoices(r)+'</aside>'+writer('move','Your argument',400,challengePlaceholder(),retryMove)+'<p id="move-advice" class="clause-advice" role="status" hidden></p><div class="foot"><button data-act="giveup" class="textbtn">Pass round</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
  }else if(p==='robotError'){
-   out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
+   out=caption('Review paused.')+'<p class="review-error">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  }else if(p==='review'){
    if(!my)return pending('The Company is reviewing your argument…');
    out=caption('Does their argument hold up?')+'<p class="review-test">Does the wording leave a gap, or does their evidence contradict your clause?</p><div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
  }else if(p==='reject'&&r.solo){
-   out=caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
+   out=caption('Review paused.')+'<p class="review-error">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  }else if(p==='reject'){
    if(!my)return pending('The '+teams.B+' can accept or appeal…');
-   out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept objection','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
+   out=caption('The Company objects.')+(r.aiError?'<p class="review-error">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept objection','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
    out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(!r.solo&&(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000)?btn('Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
@@ -839,11 +774,8 @@ function validateAction(){
      note.hidden=!problem||val===state.clauses[draftIndex()];
      note.textContent=note.hidden?'':problem;
    }
-   const incomplete=blanks(field).length>0;
-   const hint=$('[data-act="hint"][aria-controls="'+id+'"]');
-   if(hint)hint.hidden=incomplete||field.dataset.hintUsed==='true';
-   const issue=incomplete?'Replace the words in brackets.':argumentProblem||problem?argumentProblem||problem:val.length<min?'Use at least '+min+' characters.':
-     (id==='appealReason'||id==='reason')&&!validArgument(val)?'Give a reason in 4–350 characters.':'';
+   const issue=argumentProblem||problem||(val.length<min?'Use at least '+min+' characters.':
+     (id==='appealReason'||id==='reason')&&!validArgument(val)?'Give a reason in 4–350 characters.':'');
    button.disabled=!!issue;button.title=issue;
  }
 }
@@ -908,7 +840,6 @@ function showAdvance(previous){
 function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
- const keepOpen=!changed&&main.querySelector('.earlier-evidence')?.open;
  // Follow new turns unless the player has scrolled up to read older messages.
  const sameGame=!!previous?.gameId&&previous.gameId===state.gameId;
  const page=document.scrollingElement;
@@ -928,7 +859,6 @@ function render(previous){
  document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
- if(keepOpen){const older=main.querySelector('.earlier-evidence');if(older)older.open=true}
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
  if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
  if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
@@ -941,7 +871,15 @@ function render(previous){
    const height=main.querySelector('.match-head')?.offsetHeight;
    if(height)main.style.setProperty('--turn-height',height+'px');
    if(changed&&(!reading||state.phase==='over')){
-     window.scrollTo(0,main.querySelector('.exchange')?page.scrollHeight:0);
+     // On a phone the five facts can fill the screen. Start with the
+     // current clause in view, and let the page lead down to the reply.
+     const clause=state.phase==='hunt'&&active()&&main.querySelector('.exchange > .by-A:last-child');
+     if(clause){
+       const info=main.querySelector('.match-brief');
+       const fixed=info&&getComputedStyle(info).position==='sticky'?info.offsetHeight:0;
+       const y=window.scrollY+clause.getBoundingClientRect().top-(height||0)-fixed-12;
+       window.scrollTo(0,state.rounds.length?Math.max(0,y):0);
+     }else window.scrollTo(0,main.querySelector('.exchange')?page.scrollHeight:0);
    }else if(Math.abs((window.scrollY||0)-priorY)>1)window.scrollTo(0,priorY);
  }
  if(changed){
@@ -1004,13 +942,13 @@ function remember(){
 }
 function rememberDraft(field,exhibit){
  if(!state?.gameId||!accountId||!Object.hasOwn(writingActions,field?.id))return;
- const data={owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()};
+ const data={owner:accountId,game:state.gameId,turn:state.turn,field:field.id,text:field.value.slice(0,1200),at:Date.now()};
  if(field.id==='move')data.exhibit=exhibit??selectedExhibit();
  if(field.id==='draft'){
    const last=readDraft();
    data.clauseIndex=draftIndex(last);
    data.options=last?.field==='draft'&&last.options||{};
-   data.options[data.clauseIndex]={text:data.text,hintUsed:data.hintUsed};
+   data.options[data.clauseIndex]={text:data.text};
  }
  storeDraft(data);
 }
@@ -1040,7 +978,7 @@ function restoreDraft(){
  if(!d||!active()||!Object.hasOwn(writingActions,d.field))return;
  if(d.field==='reason'||d.field==='appealReason')disputeDialog(d.field==='appealReason');
  const t=document.getElementById(d.field);
- if(t){t.value=d.text;if(d.hintUsed)t.dataset.hintUsed='true';validateAction()}
+ if(t){t.value=d.text;validateAction()}
 }
 function checkpointNow(){
  if(!state||!accountId||state.phase==='over')return;
@@ -1171,7 +1109,6 @@ function handle(action,b){
  if(editor){
    const field=document.getElementById(editor);
    if(!field)return;
-   if(blanks(field).length)return toast('Replace the words in brackets.');
    if((action==='reject'||action==='judge')&&!validArgument(field.value))return toast('Give a reason in 4–350 characters.');
  }
  switch(action){
@@ -1205,7 +1142,6 @@ function handle(action,b){
   case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
   case 'reveal':act('reveal');break;
   case 'cite':chooseExhibit(Number(b.dataset.index));break;
-  case 'hint':useHint(b);break;
   case 'pin':chooseRegion(b.dataset.id);break;
   case 'soloJudge':act('contest');break;
   case 'robotRetry':act('robotRetry');break;
@@ -1247,10 +1183,10 @@ document.addEventListener('input',e=>{
  else if(Object.hasOwn(writingActions,e.target.id)){rememberDraft(e.target);validateAction()}
  else validateAction();
 });
-// Keep the insertion point and mobile keyboard when a writer opens a hint.
+// Keep the insertion point and mobile keyboard when changing a citation.
 document.addEventListener('pointerdown',e=>{
  if(document.documentElement)document.documentElement.classList.add('pointer-input');
- if(e.target.closest('.hint-toggle,[data-act="cite"]')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
+ if(e.target.closest('[data-act="cite"]')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
  if(e.target.id==='difficulty'&&e.buttons===1)e.target.closest('.level-control').classList.add('sliding');
@@ -1262,11 +1198,6 @@ document.addEventListener('pointerup',()=>{
  main.querySelector('.level-control.sliding')?.classList.remove('sliding');
 });
 document.addEventListener('click',e=>{
- const field=e.target;
- if(field.dataset?.hintUsed&&field.selectionStart===field.selectionEnd){
-   const at=field.selectionStart;
-   selectPrompt(field,blanks(field).find(slot=>slot.index<=at&&at<=slot.index+slot[0].length));
- }
  const b=e.target.closest('[data-act]');
  if(b&&!b.disabled){handle(b.dataset.act,b)}
  if(e.target===modal&&modal.open){const rect=modal.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)closeModal()}

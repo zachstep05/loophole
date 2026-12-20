@@ -6,10 +6,10 @@ function check(condition,msg='That turn has already ended.'){if(!condition)throw
 function entry(s,max,min=1){check(typeof s==='string'&&s.trim().length>=min&&s.trim().length<=max,'Enter '+min+'–'+max+' characters.');return s.trim()}
 const normal=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 // Both sides must give the judge words to consider. The judge weighs their merits.
-function validArgument(text){
+function validArgument(text,limit=350){
   if(typeof text!=='string')return false;
   const s=text.trim();
-  if(s.length<4||s.length>350)return false;
+  if(s.length<4||s.length>limit)return false;
   const words=s.normalize('NFKC').toLowerCase().match(/\p{L}[\p{L}\p{M}]*/gu)||[];
   const filler=/^(?:(.)\1*|dummy|placeholder|test(?:ing)?|(?:asdf?|qwerty|abcd|blah)+|lorem|ipsum|idk|nope|none|tbd)$/u;
   return words.some(w=>!filler.test(w));
@@ -105,28 +105,41 @@ function contractWords(clauses){
 }
 const pointsToWin=5,clauseLimit=35;
 function clauseWords(s){return s.trim().split(/\s+/).filter(Boolean).length}
-function evidenceFor(r){return [...r.rounds.map(x=>x.evidence),r.evidence].filter(Boolean)}
+// The host draws once, when the opening clause is revealed. Older rooms
+// kept one private fact on each round instead of a single persistent hand.
+const handSize=5;
+function evidenceFor(r){
+ return r.hand??[...r.rounds.map(x=>x.evidence),r.evidence].filter(Boolean);
+}
+function dealEvidence(r){
+ if(r.hand?.length)return;
+ const held=new Set(evidenceFor(r));
+ const deck=[...new Set(evidenceDeck[r.topic.id]||[])].filter(f=>!held.has(f));
+ while(held.size<handSize&&deck.length){
+   const i=Math.floor(Math.random()*deck.length);
+   held.add(deck.splice(i,1)[0]);
+ }
+ r.hand=[...held];
+ delete r.evidence;
+ for(const round of r.rounds)delete round.evidence;
+}
 // A citation is one dealt fact. It is separate from the player's reasoning.
 function argumentIssue(r,move,exhibit=''){
  const held=evidenceFor(r);
  if(typeof exhibit!=='string'||exhibit&&!held.includes(exhibit))return 'Choose one fact from your evidence.';
  const key=normal(move);
- if(!key)return 'Explain how your move works.';
+ if(!validArgument(move,400))return 'Write your argument before submitting.';
  if(r.attempts.some(p=>normal(p.move)===key&&(!exhibit||p.exhibit===exhibit)))return 'That move was already tried. What changes this time?';
- const bare=key.replace(/^(?:(?:your|my|the|this) )?(?:private )?(?:new )?(?:evidence|fact|exhibit|card|proof)(?: (?:shows|says|states|reads|is))?(?: that)? /,'');
+ let bare=key.replace(/^(?:(?:your|my|the|this) )?(?:private )?(?:new )?(?:evidence|fact|exhibit|card|proof)(?: (?:shows|says|states|reads|is))?(?: that)? /,'');
  for(const card of held){
    const fact=normal(card);
-   const extra=bare.replace(fact,'').trim();
-   if(bare===fact||extra!==bare&&/^(?:so|therefore|because|i win|i should win|this proves it|that s why|i agree|please|so i win|obviously)$/.test(extra))
+   const extra=bare.replaceAll(fact,' ').replace(/\s+/g,' ').trim();
+   if(extra!==bare&&/^(?:|and|so|therefore|because|i win|i should win|this proves it|that s why|i agree|please|so i win|obviously)$/.test(extra))
      return 'That’s the evidence. Explain how it changes what the clause allows.';
+   bare=extra;
  }
  if(r.clauses.some(c=>normal(c)===key))return 'You’ve quoted the clause. What does it let you do?';
  return '';
-}
-function dealEvidence(r){
- const used=new Set(evidenceFor(r));
- const deck=evidenceDeck[r.topic.id]?.filter(x=>!used.has(x));
- if(deck?.length)r.evidence=deck[Math.floor(Math.random()*deck.length)];
 }
 function clauseIssue(r,index,text){
  if(clauseWords(text)>clauseLimit)return 'Use 35 words or fewer per clause.';
@@ -173,7 +186,7 @@ function dispatch(q){
     check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],score:{A:0,B:0},kept:false,evidence:'',exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],score:{A:0,B:0},kept:false,hand:[],exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
     if(pickLocation)openFeaturedMap(match,q.caseId);
     else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
     if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
@@ -199,7 +212,6 @@ function dispatch(q){
   if(!r.score){
     r.score={A:0,B:r.rounds.length};
     for(const round of r.rounds)round.winner='B';
-    if(!r.evidence&&['hunt','robotError','review','reject','appeal','ruling'].includes(r.phase))dealEvidence(r);
   }
   if(r.zone==='EW')r.zone='UK';
   if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
@@ -219,6 +231,7 @@ function dispatch(q){
     if(r.single)for(const p of r.players)p.name=p.team==='A'?'Company':challengerName(r.topic);
     if(r.phase!=='lobby'){
       if(savedCase)r.zone=savedCase.zone;
+      if(!r.hand?.length&&r.phase!=='over'&&(r.rounds.length||!['sealed','draft'].includes(r.phase)))dealEvidence(r);
     }else if(r.setup==='waiting'&&r.waitForPlayers&&!r.single){
       // A restored invitation stays open until the host explicitly continues.
       check(!r.fromFeed||isFeaturedCase(r.featuredId),'Choose a featured case.');
@@ -258,10 +271,10 @@ function dispatch(q){
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
   function award(winner,outcome=''){
-    const record={winner,evidence:r.evidence,exhibit:r.exhibit,kept:!!r.kept,contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||'',outcome};
+    const record={winner,exhibit:r.exhibit,kept:!!r.kept,contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||'',outcome};
     r.rounds.push(record);
     r.attempts.push({step:r.rounds.length,move:r.move,exhibit:r.exhibit,objection:r.objection,appealReason:r.appealReason,valid:winner==='B',judgment:r.verdict?.reason,outcome});
-    r.evidence='';r.exhibit='';r.score[winner]++;
+    r.exhibit='';r.score[winner]++;
     if(r.score[winner]>=pointsToWin)end(winner,(winner==='A'?'The Company':'The '+challengerName(r.topic))+' reached five points.');
     else transition('draft');
   }
@@ -287,7 +300,7 @@ function dispatch(q){
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
       else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
-      Object.assign(r,{rounds:[],score:{A:0,B:0},kept:false,evidence:'',exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
+      Object.assign(r,{rounds:[],score:{A:0,B:0},kept:false,hand:[],exhibit:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
@@ -359,7 +372,7 @@ function dispatch(q){
           check(opening&&clauseWords(opening)<=clauseLimit,'This case has no opening clause.');
           markBriefPlayed(r);
           Object.assign(r,{gameId:uid(),clauses:[opening],clauseIndex:0,contract:opening,kept:false,
-            move:'',objection:'',appealReason:'',exhibit:'',evidence:'',verdict:null,left:r.seconds*1000});
+            move:'',objection:'',appealReason:'',exhibit:'',hand:[],verdict:null,left:r.seconds*1000});
           transition('sealed');
         }else throw Error('Return to the lobby to set up your game.');
       }
@@ -433,6 +446,7 @@ function dispatch(q){
   // Filter the active and all archived exhibits before serialising, including solo Company views.
   const viewer=r.single?r.solo:me.team;
   if(viewer!=='B'){
+    delete room.hand;
     delete room.evidence;
     room.rounds=r.rounds.map(({evidence,...round})=>round);
   }else if(!room.evidence)delete room.evidence;
