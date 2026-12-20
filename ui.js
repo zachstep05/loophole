@@ -466,7 +466,7 @@ function setupFooter(action,extra=''){
 function difficultyStage(){
  const host=isHost(),level=state.difficulty;
  const steps=difficulties.map(n=>'<button type="button" data-act="setDifficulty" data-level="'+n+'" aria-pressed="'+(n===level)+'" '+(host?'':'disabled')+'>'+n+'</button>').join('');
- return '<section class="panel setup difficulty-stage"><div class="setup-content"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
+ return '<section class="panel setup difficulty-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
  '<div class="level-control" style="--fraction:'+((level-1)*25)+'%">'+
  '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host?'':'disabled')+'>'+
  '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div></div></section>'+
@@ -505,7 +505,7 @@ function briefStage(){
  const shuffle=host?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
  const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
   '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2 aria-live="polite">'+esc(t.title)+'</h2></div>'+positions(t)+briefRule(t)+'</article>';
- return '<section class="panel setup brief-stage"><div class="setup-content">'+shuffle+body+'</div></section>'+
+ return '<section class="panel setup brief-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content">'+shuffle+body+'</div></section>'+
   setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
 function soloTeams(){
@@ -517,7 +517,7 @@ function rolesStage(){
  const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
- return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
+ return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
  '<details class="recap"><summary>'+esc(state.topic.title)+'</summary>'+positions(state.topic)+rule(state.topic)+'</details>'+
  teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
@@ -742,18 +742,22 @@ function drawUpdate(prev){
   (prev.setup!==room.setup||room.setup==='brief'&&(prev.topic?.id!==room.topic?.id||prev.picked!==room.picked));
  if(!moved||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return render(prev);
  const dir=steps.indexOf(prev.setup)>steps.indexOf(room.setup)?-1:1;
- if(document.startViewTransition){
-   document.documentElement.style.setProperty('--slide',dir*14+'px');
-   const motion=document.startViewTransition(()=>{
-     if(state?.code===room.code&&state.version===room.version)render(prev);
-   });
-   return motion.updateCallbackDone;
- }
- const height=main.querySelector('.panel.setup')?.offsetHeight;
+ // Move the paper and the navigation independently. Keep real buttons available
+ // even on a quick second tap, including in browsers that suspend hit testing
+ // during a document view transition.
+ const layers=['.setup-paper','.setup-nav','.setup-footer'];
+ const before=layers.map(selector=>main.querySelector(selector)?.getBoundingClientRect?.());
  render(prev);
- const next=main.querySelector('.panel.setup');
- if(height&&next?.animate)next.animate([{height:height+'px',overflow:'clip'},{height:next.offsetHeight+'px',overflow:'clip'}],{duration:300,easing:'ease-in-out'});
- main.querySelector('.setup-content,.atlas')?.animate?.([{opacity:0,transform:'translateX('+dir*14+'px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});
+ const timing={duration:280,easing:'cubic-bezier(.22,.7,.28,1)'};
+ layers.forEach((selector,i)=>{
+   const el=main.querySelector(selector);
+   if(!el?.animate)return;
+   const from=before[i],to=el.getBoundingClientRect();
+   if(!from||!to.height){el.animate([{opacity:0},{opacity:1}],timing);return}
+   const dy=from.top-to.top,scale=i===0?from.height/to.height:1;
+   if(dy||scale!==1)el.animate([{transform:'translateY('+dy+'px) scaleY('+scale+')'},{transform:'none'}],timing);
+ });
+ main.querySelector('.setup-content,.atlas')?.animate?.([{opacity:0,transform:'translateX('+dir*12+'px)'},{opacity:1,transform:'none'}],{...timing,duration:220});
 }
 function update(res){
  if(res?.error)throw new Error(res.error);

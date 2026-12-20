@@ -590,21 +590,9 @@ body:has(#advance:not([hidden])){overflow:hidden}
  .setup-footer .location{gap:6px}
  .brief-reveal>p{font-size:17px}
 }
-@media(prefers-reduced-motion:no-preference){
- .setup-stage .atlas{view-transition-name:atlas}
- .setup-nav{view-transition-name:step-back}
- .panel.setup{view-transition-name:paper}
- .setup-content{view-transition-name:contents}
- .setup-footer{view-transition-name:step-actions}
- /* Only the live controls should take input while their snapshots travel. */
- ::view-transition,::view-transition-group(*),::view-transition-image-pair(*),::view-transition-old(*),::view-transition-new(*){pointer-events:none}
- ::view-transition-group(*){animation-duration:.3s;animation-timing-function:cubic-bezier(.22,.7,.28,1)}
- ::view-transition-old(contents),::view-transition-old(atlas){animation:exit-step .15s ease-in both}
- ::view-transition-new(contents),::view-transition-new(atlas){animation:enter-step .23s .1s ease-out both}
- @keyframes exit-step{to{opacity:0;translate:calc(-1 * var(--slide)) 0}}
- @keyframes enter-step{from{opacity:0;translate:var(--slide) 0}}
-}
-
+/* The paper changes size independently of the controls above it. */
+.panel.setup{position:relative;isolation:isolate;background:none}
+.setup-paper{position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--paper);border-radius:inherit;transform-origin:center top}
 /* Only the between-round overlay shows the board. */
 .ended .match-head{margin-bottom:22px}
 .match-brief{background:#f3f8f4;color:var(--ink);padding:16px 32px 17px;line-height:1.35}
