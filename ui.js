@@ -1,3 +1,304 @@
+// Public web app configuration. Access to profiles is controlled by Firebase rules.
+let accountData=null, accountId='', authReady=false, pendingPlay='', prospectiveNick='', authIssue='', gameStore, databaseAPI, signAPI, loginService, stopAccount;
+const personalConfig={
+ apiKey:'AIzaSyAV4qj6CshAT1HwRbiBbAxvYSitZdvzt_4',
+ authDomain:'loophole-9960d.firebaseapp.com',
+ databaseURL:'https://loophole-9960d-default-rtdb.europe-west1.firebasedatabase.app',
+ projectId:'loophole-9960d',
+ appId:'1:177540027939:web:eb02e7f2f0b5841495c396'
+};
+function profileButton(){
+ if(state)return '';
+ if(!accountData?.nickname)return btn('Sign in','account','small quiet auth-link','solo');
+ return '<button class="auth-link" data-act="account" title="Your profile" aria-label="Your profile">'+(accountData.photo?'<img alt="" src="'+accountData.photo+'">':icon('solo'))+'<span>'+esc(accountData.nickname)+'</span></button>';
+}
+function explainAuth(e){
+ return ({
+  'auth/email-already-in-use':'An account already uses this email. Try signing in.',
+  'auth/invalid-email':'Enter a valid email address.',
+  'auth/weak-password':'Use a password of at least six characters.',
+  'auth/invalid-credential':'The email or password didn’t match. Try again or reset your password.',
+  'auth/wrong-password':'The password didn’t match. Try again.',
+  'auth/user-not-found':'Check your details or create an account.',
+  'auth/popup-blocked':'Allow pop-ups to sign in with Google, or use email instead.',
+  'auth/popup-closed-by-user':'Google sign-in closed. You can try again.',
+  'auth/unauthorized-domain':'Sign in on the live Loophole site.',
+  'auth/network-request-failed':'Check your internet connection and try again.',
+  'auth/too-many-requests':'Too many attempts. Please wait a little and try again.'
+ })[e.code]||'Could not complete sign-in. Try again or use a different sign-in method.';
+}
+function authDialog(kind='login'){
+ if(authIssue){
+   dialog('Connection issue','<p>'+esc(authIssue)+'</p>'+btn('Try again','reconnect','full'),'auth');return;
+ }
+ if(!authReady){
+   dialog('Signing in','<div class="wait"><i></i>Checking your account…</div>','auth');return;
+ }
+ if(accountData?.nickname){openProfile();return}
+ if(accountId){
+   dialog('Choose a nickname','<p>This is how other players will see you.</p><form id="setup-account"><label for="first-nick">Nickname</label><input id="first-nick" required maxlength="20" autocomplete="nickname" value="'+esc(prospectiveNick)+'" placeholder="Choose a name"><button class="btn full">Save and continue</button></form><button class="textbtn auth-switch" data-act="signout">Sign out</button>','auth');
+   $('#setup-account').onsubmit=async e=>{
+     e.preventDefault();e.stopPropagation();
+     const form=e.currentTarget;
+     form.querySelector('button').disabled=true;
+     try{await updateAccount({nickname:$('#first-nick').value,photo:''});if(mode==='auth')finishAuth()}
+     catch(err){toast(err.message);form.querySelector('button').disabled=false}
+   };
+   return;
+ }
+ const create=kind==='create',reset=kind==='reset';
+ const nick=create?'<label for="signup-nick">Nickname</label><input id="signup-nick" maxlength="20" autocomplete="nickname" placeholder="Choose a name" required>':'';
+ const pass=reset?'':'<label for="auth-pass">Password</label><input type="password" id="auth-pass" autocomplete="'+(create?'new':'current')+'-password" minlength="6" required placeholder="At least 6 characters">';
+ const title=reset?'Reset password':create?'Create account':'Sign in';
+ dialog(title,(reset?'<p>Enter your email to get a password reset link.</p>':'<button class="btn full google" id="google-sign" type="button"><span>G</span>Continue with Google</button><div class="divider">or use email</div>')+
+ '<form id="sign-form">'+nick+'<label for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" required placeholder="you@example.com">'+pass+
+ (!reset&&!create?'<button type="button" class="textbtn forgot" data-act="forgot">Forgot password?</button>':'')+
+ '<button class="btn full" type="submit">'+(reset?'Send reset link':title)+'</button></form>'+
+ '<button class="textbtn auth-switch" data-act="'+(create||reset?'login':'register')+'">'+(create||reset?'Back to sign in':'Create an account')+'</button>','auth');
+ const work=async google=>{
+  const buttons=[...modal.querySelectorAll('button:not(.square)')];buttons.forEach(b=>b.disabled=true);
+  try{
+   const email=$('#auth-email').value.trim(),password=$('#auth-pass')?.value;
+   prospectiveNick='';
+   if(google){const provider=new signAPI.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signAPI.signInWithPopup(loginService,provider)}
+   else if(reset){
+    await signAPI.sendPasswordResetEmail(loginService,email);
+    dialog('Check your email','<p>If that email has an account, you’ll receive a reset link.</p>'+btn('Back to sign in','login','full'),'auth');
+   }else if(create){
+    prospectiveNick=$('#signup-nick').value.trim();if(!prospectiveNick)return toast('Choose a nickname.');
+    await signAPI.createUserWithEmailAndPassword(loginService,email,password);
+   }else await signAPI.signInWithEmailAndPassword(loginService,email,password);
+  }catch(e){toast(explainAuth(e))}
+  finally{buttons.forEach(b=>b.disabled=false)}
+ };
+ $('#sign-form').onsubmit=e=>{e.preventDefault();e.stopPropagation();work(false)};
+ if($('#google-sign'))$('#google-sign').onclick=()=>work(true);
+}
+async function updateAccount({nickname:name,photo}){
+ if(!accountId||!name.trim()||name.trim().length>20)throw Error('Use a nickname of 1–20 characters.');
+ if(photo&&!validPhoto(photo))throw Error('That picture could not be saved.');
+ const values={nickname:name.trim(),photo:photo||null};
+ try{await databaseAPI.update(databaseAPI.ref(gameStore,'players/'+accountId),values)}
+ catch{throw Error('Could not save your profile. Check your connection and retry.')}
+ accountData={...accountData,nickname:values.nickname,photo:photo||''};nickname=values.nickname;head();
+}
+function validPhoto(s){return typeof s==='string'&&s.length<=32000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(s)}
+async function logOut(){
+ pendingPlay='';prospectiveNick='';save('session','');save('host','');
+ await signAPI.signOut(loginService);if(modal.open)closeModal();
+}
+function enterGame(target){
+ if(!accountId||!accountData?.nickname){pendingPlay=target;authDialog();return}
+ pendingPlay='';nickname=accountData.nickname;
+ if(target==='solo')launch(false,true,true);
+ else if(target==='multi')multiplayer();
+ else if(target==='invite')roomForm(true);
+ else if(target==='account')openProfile();
+}
+let restored=false;
+async function finishAuth(){
+ if(!accountData?.nickname)return;
+ nickname=accountData.nickname;
+ if(mode==='auth')closeModal();
+ head();
+ if(!restored){
+  restored=true;
+  if(!pendingPlay){await restoreGame();return}
+ }
+ if(pendingPlay)enterGame(pendingPlay);
+}
+function accountChange(user){
+ stopAccount?.();stopAccount=null;
+ if(state&&accountId!==user?.uid)quit();
+ accountData=null;accountId=user?.uid||'';head();
+ if(!user){authReady=true;if(mode==='auth'||pendingPlay)authDialog();return}
+ authReady=false;
+ const id=accountId;
+ let first=true;
+ stopAccount=databaseAPI.onValue(databaseAPI.ref(gameStore,'players/'+id),async snap=>{
+   if(accountId!==id)return;
+   const d=snap.val()||{};
+   accountData={nickname:d.nickname||'',photo:validPhoto(d.photo)?d.photo:'',games:d.games||{}};
+   if(!first){if(accountData.nickname){nickname=accountData.nickname;head()}return}
+   first=false;
+   if(!accountData.nickname&&prospectiveNick){
+     try{await updateAccount({nickname:prospectiveNick,photo:''})}catch{}
+   }
+   authReady=true;prospectiveNick='';
+   if(!accountData.nickname){authDialog();return}
+   await finishAuth();
+ },()=>{authReady=true;authIssue='Could not open your profile. Reconnect to load your game history.';authDialog()});
+}
+async function startAccounts(){
+ const root='https://www.gstatic.com/firebasejs/12.5.0/';
+ try{
+  const [base,auth,database]=await Promise.all(['app','auth','database'].map(mod=>import(root+'firebase-'+mod+'.js')));
+  signAPI=auth;databaseAPI=database;
+  const app=base.initializeApp(personalConfig);
+  gameStore=database.getDatabase(app);loginService=auth.getAuth(app);
+  auth.onAuthStateChanged(loginService,accountChange);
+ }catch(e){authReady=true;authIssue='Firebase could not connect. Check your connection and reload the game.';if(mode==='auth')authDialog()}
+}
+const savingMatches=new Set();
+async function recordResult(room){
+ if(!accountId||!room.gameId||room.phase!=='over'||room.single&&!room.solo)return;
+ const id=room.gameId,who=room.solo||player()?.team;
+ if(!['A','B'].includes(who)||accountData.games[id]||savingMatches.has(id))return;
+ savingMatches.add(id);
+ const result={title:room.topic.title,region:room.topic.zone||'Worldwide',at:databaseAPI.serverTimestamp(),role:who,mode:room.solo?'solo':'online',steps:room.rounds.length,win:who===room.win};
+ try{await databaseAPI.set(databaseAPI.ref(gameStore,'players/'+accountId+'/games/'+id),result)}
+ catch{toast('This result hasn’t synced. Reconnect and retry.');if($('#sync-game'))$('#sync-game').hidden=false}
+ finally{savingMatches.delete(id)}
+}
+
+
+// Profile stats are derived from the finished match records, separately by side.
+function profileRank(games,role) {
+  const names = role === 'A'
+    ? ['Clerk','Drafter','Associate','Counsel','Partner','Master Drafter']
+    : ['Scout','Sleuth','Detective','Inspector','Strategist','Master Sleuth'];
+  const thresholds = [0,30,100,250,500,1000];
+  const records = Object.values(games || {}).filter(g => g?.role === role);
+  const played = records.length, wins = records.filter(g => g.win === true).length;
+  const xp = 10 * played + 20 * wins;
+  const level = thresholds.filter(n => xp >= n).length;
+  return {name:names[level-1],level,xp,played,wins,start:thresholds[level-1],
+    next:thresholds[level] ?? null,nextName:names[level] ?? null};
+}
+
+async function pfPhoto(file) {
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type))
+    throw new Error('Choose a JPG, PNG or WebP image.');
+  const image = new Image(), url = URL.createObjectURL(file);
+  try {
+    image.src = url;
+    try { await image.decode(); }
+    catch { throw new Error('This image could not be opened. Try another photo.'); }
+    const w = image.naturalWidth, h = image.naturalHeight, side = Math.min(w,h);
+    if (!side) throw new Error('Choose a photo with a visible image.');
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#fff3d5';
+    ctx.fillRect(0,0,128,128);
+    ctx.drawImage(image,(w-side)/2,(h-side)/2,side,side,0,0,128,128);
+    for (const quality of [.90,.80,.65,.48,.30]) {
+      const photo = canvas.toDataURL('image/jpeg',quality);
+      if (photo.startsWith('data:image/jpeg;base64,') && photo.length <= 32000) return photo;
+    }
+    throw new Error('This image could not be resized. Try another photo.');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function openProfile() {
+  if (!accountData) return toast('Sign in to see your profile.');
+  const games = Object.values(accountData.games || {}).filter(g => g?.role === 'A' || g?.role === 'B')
+    .sort((a,b) => b.at-a.at);
+  const roleName = t => t === 'A' ? 'Contractor' : 'Contractee';
+  const date = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const fmt = n => n.toLocaleString('en-GB');
+  function track(t) {
+    const r = profileRank(games,t);
+    const progress = r.next ? Math.round(100*(r.xp-r.start)/(r.next-r.start)) : 100;
+    const next = r.next ? r.nextName+' at '+fmt(r.next)+' XP' : 'Highest rank reached';
+    return '<section class="pf-track pf-'+t+'" aria-label="'+roleName(t)+' rank">'+
+      '<div class="pf-trackhead">'+portrait(t)+'<div class="pf-rank">'+
+        '<span>'+roleName(t)+' · Level '+r.level+'</span><strong>'+r.name+'</strong></div>'+
+        '<div class="pf-counts"><div><b>'+fmt(r.wins)+'</b>Wins</div><div><b>'+fmt(r.played)+'</b>Played</div></div></div>'+
+      '<div class="pf-meter" role="progressbar" aria-label="'+roleName(t)+' rank progress" aria-valuenow="'+progress+
+        '" aria-valuetext="'+fmt(r.xp)+' XP. '+next+'"><span style="width:'+progress+'%"></span></div>'+
+      '<div class="pf-next"><b>'+fmt(r.xp)+' XP</b><span>'+next+'</span></div></section>';
+  }
+  function historyItem(g) {
+    const d = new Date(g.at);
+    const place = typeof regions !== 'undefined' && Object.hasOwn(regions,g.region) ? regions[g.region] : g.region;
+    const steps = Math.max(0,Math.min(5,Math.trunc(Number(g.steps)||0)));
+    const stamp = Number.isFinite(+d) ? '<time datetime="'+d.toISOString()+'">'+date.format(d)+'</time>' : '';
+    return '<li><div class="pf-summary"><strong>'+esc(g.title || 'Custom brief')+'</strong>'+
+      '<span>'+esc(place || 'Worldwide')+(stamp?' · '+stamp:'')+'</span>'+
+      '<span>'+roleName(g.role)+' · '+(g.mode === 'solo' ? 'Solo' : 'Online')+' · '+steps+'/5 steps</span></div>'+
+      (g.win === true ? '<b class="pf-win">Win</b>' : '<b class="pf-loss">Loss</b>')+'</li>';
+  }
+  const original = {nickname:accountData.nickname || '',photo:accountData.photo || ''};
+  let photo = original.photo, waiting = false;
+  const log = games.length
+    ? '<ol class="pf-log" tabindex="0" aria-label="Match history, most recent first">'+games.map(historyItem).join('')+'</ol>'
+    : '<p class="pf-empty">Finish a solo or online match to see it here.</p>';
+  dialog('Your profile',
+    '<div id="pf-profile"><form id="pf-form">'+
+      '<div class="pf-identity"><button type="button" id="pf-avatar" aria-label="Choose profile photo"></button>'+
+        '<div class="pf-info"><label for="pf-name">Nickname</label>'+
+        '<input id="pf-name" autocomplete="nickname" maxlength="20" value="'+esc(original.nickname)+'" required>'+
+        '<input id="pf-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>'+
+        '<div class="pf-controls"><button type="button" id="pf-upload"></button><button type="button" id="pf-remove">Remove</button></div></div></div>'+
+      '<div class="pf-edit"><button type="button" id="pf-out">'+icon('exit')+'Sign out</button>'+
+        '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button></div>'+
+      '<div id="pf-status" role="status" aria-live="polite"></div></form>'+
+      '<h3 class="pf-heading">Your ranks</h3><p class="pf-explain">Earn 10 XP per match and 20 extra for a win in that role.</p>'+
+      track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+'</div>',
+    'profile','wide');
+
+  const form = document.getElementById('pf-form');
+  const get = id => form.querySelector('#pf-'+id);
+  const name = get('name'), avatar = get('avatar'), file = get('file'), upload = get('upload'),
+    remove = get('remove'), saveButton = get('save'), signOut = get('out'), notice = get('status');
+  function message(text='',error=false) {
+    notice.classList.toggle('pf-warning',error);
+    notice.textContent = text;
+  }
+  function refresh() {
+    for (const elem of [name,avatar,file,upload,remove,signOut]) elem.disabled = waiting;
+    const nick = name.value.trim();
+    saveButton.disabled = waiting || !nick || (nick === original.nickname && photo === original.photo);
+    remove.hidden = !photo;
+    upload.textContent = photo ? 'Change photo' : 'Upload photo';
+    if (photo) {
+      if (avatar.firstElementChild?.getAttribute('src') !== photo) {
+        const img = new Image();
+        img.alt = '';
+        img.src = photo;
+        avatar.replaceChildren(img);
+      }
+    } else avatar.textContent = Array.from(nick)[0]?.toUpperCase() || '?';
+  }
+  name.oninput = () => {message(); refresh();};
+  avatar.onclick = upload.onclick = () => file.click();
+  remove.onclick = () => {photo = ''; message(); refresh(); upload.focus();};
+  file.onchange = async () => {
+    const picked = file.files[0];
+    if (!picked || waiting) return;
+    file.value = '';
+    waiting = true; refresh(); message('Preparing photo…');
+    try { photo = await pfPhoto(picked); message('Save changes to use this photo.'); }
+    catch (e) { message(e.message || 'Unable to load photo.',true); }
+    finally { waiting = false; refresh(); }
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (waiting || saveButton.disabled) return;
+    const nickname = name.value.trim();
+    waiting = true; refresh(); message('Saving…');
+    try {
+      await updateAccount({nickname,photo});
+      original.nickname = name.value = nickname;
+      original.photo = photo;
+      message('Changes saved.');
+    } catch (e) { message(e.message || 'Could not save your changes.',true); }
+    finally { waiting = false; refresh(); }
+  };
+  signOut.onclick = async () => {
+    if (waiting) return;
+    waiting = true; refresh(); message('Signing out…');
+    try { await logOut(); if (form.isConnected) closeModal(); }
+    catch (e) { message(e.message || 'Could not sign out.',true); }
+    finally { waiting = false; refresh(); }
+  };
+  refresh();
+}
+
+
 'use strict';
 const $=s=>document.querySelector(s), main=$('#main'),bar=$('#bar'),modal=$('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
