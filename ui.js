@@ -473,11 +473,6 @@ function chooseRegion(zone){
  if(!isHost())return toast('The host chooses the location.');
  act('region',{zone:state.mapChoice===zone?null:zone});
 }
-function sourceNote(t){
- if(!t?.citation||!t.url)return '';
- const citation=esc(t.citation);
- return '<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer" title="'+citation+'" aria-label="Source for '+citation+' (opens in a new tab)">Source ↗</a>';
-}
 function briefIntro(t){
  return t.intro?'<p class="brief-intro">'+esc(t.intro)+'</p>':'';
 }
@@ -557,7 +552,7 @@ function localRuleLabel(t){
  return 'Local rule'+(country?' ('+esc(country)+')':'');
 }
 function briefRule(t){
- return '<div class="rule-slot"><strong>'+localRuleLabel(t)+'</strong>'+sourceNote(t)+
+ return '<div class="rule-slot"><strong>'+localRuleLabel(t)+'</strong>'+
  '<p>'+esc(t.rule)+'</p></div>';
 }
 function briefStage(){
@@ -620,7 +615,7 @@ function writer(id,label,limit,placeholder,value='',rows=3){
 function disputeDialog(appealing){
  const r=state;
  if(!r||r.solo||!active()||r.phase!==(appealing?'reject':'review'))return;
- const reference=matchBrief(r.topic)+quote('Clause',r.contract,'clause')+
+ const reference=matchBrief(r.topic)+quote(r.clauses.length>1?'Current clauses':'Clause 1',r.contract,'clause')+
    quote(appealing?'Your argument':esc(actor(r.topic,'B'))+'’s argument',r.move,'accent');
  if(appealing){
    dialog('Your appeal',reference+quote('Company objection',r.objection,'clause')+
@@ -656,12 +651,20 @@ function exchange(r){
    if(reason||ok)messages.push('<div class="decision"><strong>'+words+'</strong>'+(reason?'<p>'+esc(reason)+'</p>':'')+'</div>');
  };
  let lastStep=0;
- const clause=(n,text)=>{
-   if(n===lastStep||!text)return;
-   lastStep=n;bubble('A','Clause '+n,text);
+ const clause=(n,snapshot)=>{
+   if(n===lastStep||!snapshot.contract)return;
+   lastStep=n;
+   const i=snapshot.clauseIndex||0,terms=snapshot.clauses||[snapshot.contract];
+   const revised=n>1&&i<(r.rounds[n-2]?.clauses?.length||1);
+   const completed=r.phase==='draft'||r.phase==='over'&&r.contract===r.rounds.at(-1)?.contract;
+   const current=n===r.rounds.length+(completed?0:1);
+   if(current&&terms.length>1){
+     const list=terms.map((c,j)=>'<li'+(j===i?' class="changed"':'')+'>'+esc(c)+(i===j?'<b>'+(revised?'Revised':'New')+'</b>':'')+'</li>').join('');
+     messages.push('<div class="turn-message by-A'+(mine==='A'?' outgoing':'')+'"><span class="sender">'+esc(actor(r.topic,'A'))+'</span><div class="bubble"><ol class="active-clauses" aria-label="Current clauses">'+list+'</ol></div></div>');
+   }else bubble('A','Clause '+(i+1)+(revised?' · Revised':''),terms[i]);
  };
  for(const a of r.attempts){
-   clause(a.step,r.rounds[a.step-1]?.contract||r.contract);
+   clause(a.step,r.rounds[a.step-1]||r);
    bubble('B','',a.move);
    bubble('A','Objection',a.objection);
    bubble('B','Appeal',a.appealReason);
@@ -669,7 +672,7 @@ function exchange(r){
  }
  if(r.phase!=='draft'&&r.rounds.length<5){
    const n=r.rounds.length+1;
-   if(r.phase!=='over'||r.contract!==r.rounds.at(-1)?.contract)clause(n,r.contract);
+   if(r.phase!=='over'||r.contract!==r.rounds.at(-1)?.contract)clause(n,r);
    if(r.move&&r.move!==r.attempts.at(-1)?.move){
      bubble('B','',r.move);
      bubble('A','Objection',r.objection);
@@ -679,6 +682,34 @@ function exchange(r){
  }
  if(!messages.length)return '';
  return '<div class="exchange" role="log" aria-label="Game conversation" aria-live="off" tabindex="0">'+messages.join('')+'</div>';
+}
+// Drafts for each possible edit stay on this device until one is sent.
+function draftIndex(saved=readDraft()){
+ const i=saved?.field==='draft'?saved.clauseIndex:undefined;
+ return Number.isInteger(i)&&i>=0&&i<=state.clauses.length?i:state.clauseIndex||0;
+}
+function clauseEditor(){
+ const terms=state.clauses,i=draftIndex(),adding=i===terms.length;
+ const tabs=terms.map((_,j)=>'<button type="button" data-act="targetClause" data-index="'+j+'" aria-pressed="'+(j===i)+'">'+(terms.length===1?'Edit clause ':'Edit ')+(j+1)+'</button>');
+ tabs.push('<button type="button" data-act="targetClause" data-index="'+terms.length+'" aria-pressed="'+adding+'">+ Add clause</button>');
+ const choices=terms.length?'<div class="clause-options" role="group" aria-label="Change the rules">'+tabs.join('')+'</div>':'';
+ const label=terms.length?(adding?'New clause ':'Clause ')+(i+1):'Your clause';
+ return choices+writer('draft',label,1200,terms.length?'Which action does this condition cover?':'What rule would stop '+actor(state.topic,'B')+'?',terms[i]||'',terms.length?3:4)+
+  '<p id="clause-advice" class="clause-advice" hidden></p><div class="foot">'+btn('Send clause','publish','','','disabled')+'</div>';
+}
+function targetClause(i){
+ if(!state||busy||state.phase!=='draft'||!active()||!Number.isInteger(i)||i<0||i>state.clauses.length||i===draftIndex())return;
+ const field=$('#draft');
+ if(!field)return;
+ rememberDraft(field);
+ const saved=readDraft(),choice=saved?.options?.[i];
+ if(!saved)return;
+ saved.clauseIndex=i;saved.text=choice?.text??state.clauses[i]??'';saved.hintUsed=!!choice?.hintUsed;
+ storeDraft(saved);
+ const editor=$('#clause-editor');
+ if(editor)editor.innerHTML=clauseEditor();
+ validateAction();
+ $('#draft')?.focus({preventScroll:true});
 }
 function appealOutcome(valid){return valid?'Appeal upheld':'Objection upheld'}
 function roundView(){
@@ -691,7 +722,7 @@ function roundView(){
  if(p==='draft'){
    if(!my)return waiting('The Company is writing the clause…');
    out=caption(step?'Close the loophole.':'Set the rule.');
-   out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Keep your rule and block their last move…':'What rule would stop '+actor(r.topic,'B')+'?',r.contract,step?3:4)+'<div class="foot">'+btn('Send clause','publish','','','disabled')+'</div>';
+   out+='<div id="clause-editor">'+clauseEditor()+'</div>';
  }else if(p==='hunt'){
    if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
@@ -738,11 +769,17 @@ function validateAction(){
    const field=$('#'+id),button=$('[data-act="'+name+'"]');
    if(!field||!button)continue;
    const val=field.value.trim();
-   const repeated=id==='draft'?state.rounds.some(a=>normal(a.contract)===normal(val)):id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
+   const repeated=id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
+   const problem=id==='draft'&&val.length>=5?clauseIssue(state,draftIndex(),val):'';
+   const note=id==='draft'&&$('#clause-advice');
+   if(note){
+     note.hidden=!problem||val===state.clauses[draftIndex()];
+     note.textContent=note.hidden?'':problem;
+   }
    const incomplete=blanks(field).length>0;
    const hint=$('[data-act="hint"][aria-controls="'+id+'"]');
    if(hint)hint.hidden=incomplete||field.dataset.hintUsed==='true';
-   const issue=incomplete?'Replace the words in brackets.':repeated?'Try different wording.':val.length<min?'Use at least '+min+' characters.':
+   const issue=incomplete?'Replace the words in brackets.':repeated?'That exact move has already been tried.':problem?problem:val.length<min?'Use at least '+min+' characters.':
      (id==='appealReason'||id==='reason')&&!validArgument(val)?'Give a reason in 4–350 characters.':'';
    button.disabled=!!issue;button.title=issue;
  }
@@ -896,18 +933,32 @@ function remember(){
 }
 function rememberDraft(field){
  if(!state?.gameId||!accountId||!Object.hasOwn(writingActions,field?.id))return;
- const raw=JSON.stringify({owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()});
+ const data={owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()};
+ if(field.id==='draft'){
+   const last=readDraft();
+   data.clauseIndex=draftIndex(last);
+   data.options=last?.field==='draft'&&last.options||{};
+   data.options[data.clauseIndex]={text:data.text,hintUsed:data.hintUsed};
+ }
+ storeDraft(data);
+}
+let draftMemory=null;
+function storeDraft(data){
+ draftMemory=data;
+ const raw=JSON.stringify(data);
  save('draft',raw);
  save('writing:'+accountId,raw,'localStorage');
 }
 function readDraft(){
  const ok=d=>d?.owner===accountId&&d.game===state?.gameId&&d.turn===state?.turn&&typeof d.text==='string'&&Date.now()-d.at<recoveryTTL;
+ if(ok(draftMemory))return draftMemory;
  const saved=jsonAt('draft');
  if(ok(saved))return saved;
  const other=jsonAt('writing:'+accountId,'localStorage');
  if(ok(other))return other;
 }
 function clearDraft(owner=accountId,id=state?.gameId){
+ draftMemory=null;
  save('draft','');
  const key='writing:'+owner;
  if(owner&&jsonAt(key,'localStorage')?.game===id)save(key,'','localStorage');
@@ -963,6 +1014,7 @@ function update(res){
  if(res?.error)throw new Error(res.error);
  if(!res?.room||res.room.code!==code||state&&res.room.version<state.version)return;
  if($('#disconnected'))$('#disconnected').remove();const prev=state;state=res.room;selfId=res.me;delta=res.now-Date.now();
+ if(!Array.isArray(state.clauses)){state.clauses=state.contract?[state.contract]:[];state.clauseIndex=0}
  const sync=state.version+'-'+state.players.map(x=>+x.away).join('')+'-'+(state.phase==='appeal'&&Date.now()+delta-state.askedAt>30000);
  if(lastSync!==sync||!prev||reconnecting){lastSync=sync;reconnecting=false;remember();return drawUpdate(prev)}
 }
@@ -1030,7 +1082,7 @@ async function appeal(solo=false,text=''){
  const current=()=>controller===review&&!review.signal.aborted&&state?.turn===r.turn&&state.phase==='appeal';
  try{
    const answer=await judgeAppeal({caseId:r.topic.id,zone:r.topic.zone,role:teams.B,situation:r.topic.intro,stances:r.topic.stances,
-     goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),
+     goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),clauses:r.clauses,
      move:r.move,rejection:r.objection,appealReason:r.appealReason,previous:r.rounds.map(x=>x.move)},msg=>{
      if(current()){progressText=msg;if($('#progress'))$('#progress').textContent=msg}
    },review.signal);
@@ -1097,7 +1149,8 @@ function handle(action,b){
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(state.phase==='over'||single&&state.phase==='lobby')quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
   case 'quit':quit();break;
-  case 'publish':act('publish',{text:$('#draft').value});break;
+  case 'targetClause':targetClause(Number(b.dataset.index));break;
+  case 'publish':act('publish',{text:$('#draft').value,clauseIndex:draftIndex()});break;
   case 'submit':act('submit',{text:$('#move').value});break;
   case 'reject':act('reject',{text:$('#reason').value.trim()});break;
   case 'appeal':disputeDialog(true);break;

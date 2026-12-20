@@ -485,11 +485,9 @@ body:has(#advance:not([hidden])){overflow:hidden}
 .illustrated-title{margin-bottom:0}
 .brief-reveal h2{font-size:clamp(38px,4.6vw,51px);line-height:1.02;overflow-wrap:anywhere}
 .brief-reveal>p{font-size:clamp(19px,1.85vw,22px);line-height:1.42}
-.rule-slot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;border:1px solid #d9dfe3;border-radius:12px;background:#f6f7f8;margin-block:1px 6px;padding:11px 16px 14px}
+.rule-slot{border:1px solid #d9dfe3;border-radius:12px;background:#f6f7f8;margin-block:1px 6px;padding:11px 16px 14px}
 .rule-slot strong{font-size:15px;line-height:1.35}
-.rule-slot p{grid-column:1/-1;font-size:16px;line-height:1.38;margin-top:3px}
-.rule-slot .source{justify-self:end;display:inline-flex;align-items:center;min-height:28px;font-size:13px;font-weight:700;line-height:1.35;white-space:nowrap}
-.rule-slot .source:hover{text-decoration-thickness:2px}
+.rule-slot p{font-size:16px;line-height:1.38;margin-top:3px}
 .role-stage .teams{flex:none;margin:0}
 .role-stage .startblock{display:flex;justify-content:center;align-items:center;margin:22px 0 0;border-top:1px solid var(--line);padding-top:20px;width:100%}
 .role-stage .clocksetting{gap:11px}
@@ -1038,4 +1036,22 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
  .brief-stage .illustrated-title{flex-direction:column;align-items:stretch;gap:15px}
  .brief-stage .brief-art{width:100%;aspect-ratio:2.4;max-height:190px}
  .brief-stage .brief-intro{font-size:17px;margin-top:7px}
+}
+
+/* Only the current agreement needs a complete list. */
+.active-clauses{padding-inline-start:1.45em;font-size:16px;line-height:1.38}
+.active-clauses li{padding-left:.1em;white-space:pre-wrap}
+.active-clauses li::marker{font-weight:800;font-variant-numeric:tabular-nums}
+.active-clauses li+li{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.active-clauses b{margin-left:7px;font-size:12px;font-weight:800;white-space:nowrap}
+.active-clauses .changed{font-weight:650}
+.clause-options{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:9px 0 4px}
+.clause-options button{font-size:14px;border:1px solid var(--line);border-radius:9px;min-height:38px;padding:6px 12px}
+.clause-options [aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink);background:var(--side,var(--sky))}
+.clause-options button:hover{border-color:var(--ink)}
+.clause-advice{font-size:14px;font-weight:650;margin-top:4px}
+@media(max-width:640px){
+ .active-clauses{font-size:15px}
+ .clause-options button{padding-inline:9px}
+ .match:has(.clause-options) .exchange{max-height:clamp(145px,calc(100svh - 550px),330px)}
 }

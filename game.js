@@ -99,6 +99,37 @@ function drawBrief(r,zone=r.zone,subject='',shuffle=false,replay=false){
   // A replacement brief needs host confirmation again, even if a new player caused it.
   if(r.setup==='roles')r.setup='brief';
 }
+// Clause numbers survive revisions. Rounds store the version the move faced.
+function contractWords(clauses){
+ return clauses.length<2?(clauses[0]||''):clauses.map((c,i)=>(i+1)+'. '+c).join('\n');
+}
+function clauseIssue(r,index,text){
+ if(!Number.isInteger(index)||index<0||index>r.clauses.length||index>=5)return 'Choose a clause to edit or add.';
+ const key=normal(text);
+ if(!key||r.clauses.some(c=>normal(c)===key))return 'Change the wording or add a different condition.';
+ const next=r.clauses.slice();next[index]=text;
+ if(r.rounds.some(p=>normal(contractWords(next))===normal(p.contract)))return 'That version has already been played.';
+ if(/\b(?:all|any|no|these|previous|earlier|last|same|similar|prior|above|your) (?:previous |prior |other |possible |earlier |similar |accepted |successful |such )*(?:moves?|loopholes?|arguments?|tricks?|workarounds?|tactics?|variations?|strategies)\b|\b(?:no longer|cannot|can t|may not|must not) (?:do|use|try|repeat) (?:this|that|it|the same)\b|\b(?:loophole|move|argument) (?:is |now |is now )*(?:not valid|invalid|no longer valid|banned|forbidden)\b/.test(key))
+   return 'Name the action you want to restrict and when the rule applies.';
+ return '';
+}
+function restoreClauses(r){
+ // A saved game from before numbered clauses has a single free-text draft.
+ // Reconstruct computer updates without importing its old move blacklist.
+ if(Array.isArray(r.clauses))return;
+ const recover=(record,completed)=>{
+   const rebuilt=r.solo==='B'&&record.contract?.includes('may no longer use these moves')&&typeof soloContract==='function'
+     ?soloContract({topic:r.topic,rounds:completed}):null;
+   record.clauses=rebuilt?.clauses||(record.contract?[record.contract]:[]);
+   record.clauseIndex=rebuilt?.clauseIndex||0;
+   record.contract=contractWords(record.clauses);
+ };
+ r.rounds.forEach((record,i)=>recover(record,r.rounds.slice(0,i)));
+ const complete=r.rounds.at(-1);
+ if(complete&&['draft','over'].includes(r.phase)&&complete.move===r.move){
+   r.clauses=complete.clauses.slice();r.clauseIndex=complete.clauseIndex;r.contract=complete.contract;
+ }else recover(r,r.rounds);
+}
 function dispatch(q){
   const {action:a,token}=q,now=Date.now();
   if(a==='create'&&match?.keys?.[token])check(match.keys[token]===match.host,'Only the host can change this.');
@@ -114,7 +145,7 @@ function dispatch(q){
     check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
     if(pickLocation)openFeaturedMap(match,q.caseId);
     else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
     if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
@@ -135,6 +166,7 @@ function dispatch(q){
   }
   check(me,'You are no longer in this room.');
   // Migrate saved rooms while preserving the exact brief, contract and timer.
+  restoreClauses(r);
   if(r.zone==='EW')r.zone='UK';
   if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
   r.setup??=r.phase==='lobby'?(r.zone||r.picked?'brief':'map'):'roles';
@@ -192,7 +224,7 @@ function dispatch(q){
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
   function advance(){
-    r.rounds.push({contract:r.contract,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||''});
+    r.rounds.push({contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||''});
     r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:true,judgment:r.verdict?.reason});
     if(r.rounds.length===5)end('B','Five loopholes in five rounds.');
     else transition('draft');
@@ -222,7 +254,7 @@ function dispatch(q){
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
       else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
-      Object.assign(r,{rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
+      Object.assign(r,{rounds:[],attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
@@ -296,9 +328,10 @@ function dispatch(q){
     }else{
       check(q.turn===r.turn&&r.phase!=='over');check(team===sideFor(r),'It’s the other team’s turn.');
       if(a==='publish'&&r.phase==='draft'){
-        const c=entry(q.text,r.solo==='B'?2700:1200,5);
-        check(!r.rounds.some(p=>normal(c)===normal(p.contract)),'Revise the contract to close the last loophole.');
-        r.contract=c;r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
+        const c=entry(q.text,1200,5),index=q.clauseIndex===undefined?0:q.clauseIndex;
+        const issue=clauseIssue(r,index,c);check(!issue,issue);
+        r.clauses[index]=c;r.clauseIndex=index;r.contract=contractWords(r.clauses);
+        r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
       }else if(a==='reveal'&&r.phase==='sealed'){
         transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
@@ -350,6 +383,6 @@ function dispatch(q){
     }
   }
   // Keep the clause off the other side's device until somebody there opens it.
-  if(r.phase==='sealed'&&(r.single?r.solo!=='A':me.team==='B'))room.contract='';
+  if(r.phase==='sealed'&&(r.single?r.solo!=='A':me.team==='B')){room.contract='';room.clauses=[];delete room.clauseIndex}
   return {now,room:JSON.parse(JSON.stringify(room)),me:me.id};
 }
