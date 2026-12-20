@@ -103,8 +103,19 @@ function drawBrief(r,zone=r.zone,subject='',shuffle=false,replay=false){
 function contractWords(clauses){
  return clauses.length<2?(clauses[0]||''):clauses.map((c,i)=>(i+1)+'. '+c).join('\n');
 }
+const pointsToWin=5,clauseLimit=35;
+function clauseWords(s){return s.trim().split(/\s+/).filter(Boolean).length}
+function evidenceFor(r){return [...r.rounds.map(x=>x.evidence),r.evidence].filter(Boolean)}
+function dealEvidence(r){
+ const used=new Set(evidenceFor(r));
+ const deck=evidenceDeck[r.topic.id]?.filter(x=>!used.has(x));
+ if(deck?.length)r.evidence=deck[Math.floor(Math.random()*deck.length)];
+}
 function clauseIssue(r,index,text){
- if(!Number.isInteger(index)||index<0||index>r.clauses.length||index>=5)return 'Choose a clause to edit or add.';
+ if(clauseWords(text)>clauseLimit)return 'Use 35 words or fewer per clause.';
+ const unfair=globalThis.unsportingClause?.(text);
+ if(unfair)return unfair;
+ if(!Number.isInteger(index)||index<0||index>r.clauses.length||index>=pointsToWin*2-1)return 'Choose a clause to edit or add.';
  const key=normal(text);
  if(!key||r.clauses.some(c=>normal(c)===key))return 'Change the wording or add a different condition.';
  const next=r.clauses.slice();next[index]=text;
@@ -145,7 +156,7 @@ function dispatch(q){
     check(pickLocation||q.caseId==null||topic,'Choose an available brief.');
     const zone=topic?.zone??q.zone??null;
     let person={id:uid(),team:'A',name:q.single?'Company':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single?'B':'',zone,phase:'lobby',setup:'map',mapChoice:null,difficulty:null,topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],score:{A:0,B:0},kept:false,evidence:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',until:0,left:0};
     if(pickLocation)openFeaturedMap(match,q.caseId);
     else if(topic)Object.assign(match,{setup:'roles',mapChoice:zone,difficulty:topic.level,topic,picked:true,previews:[topic.id],fromFeed:true});
     if(wait)Object.assign(match,{waitForPlayers:true,setup:'waiting',mapChoice:zone,zone:null});
@@ -167,6 +178,12 @@ function dispatch(q){
   check(me,'You are no longer in this room.');
   // Migrate saved rooms while preserving the exact brief, contract and timer.
   restoreClauses(r);
+  // Old checkpoints recorded only successful challenges in rounds.
+  if(!r.score){
+    r.score={A:0,B:r.rounds.length};
+    for(const round of r.rounds)round.winner='B';
+    if(!r.evidence&&['hunt','robotError','review','reject','appeal','ruling'].includes(r.phase))dealEvidence(r);
+  }
   if(r.zone==='EW')r.zone='UK';
   if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
   r.setup??=r.phase==='lobby'?(r.zone||r.picked?'brief':'map'):'roles';
@@ -223,15 +240,13 @@ function dispatch(q){
   const active=p=>r.single||now-r.seen[p.id]<18000;
   function transition(phase){r.phase=phase;r.turn++;r.until=0;r.version++}
   function end(win,reason){transition('over');r.win=win;r.reason=reason}
-  function advance(){
-    r.rounds.push({contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||''});
-    r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:true,judgment:r.verdict?.reason});
-    if(r.rounds.length===5)end('B','Five loopholes in five rounds.');
+  function award(winner,outcome=''){
+    const record={winner,evidence:r.evidence,kept:!!r.kept,contract:r.contract,clauses:r.clauses.slice(),clauseIndex:r.clauseIndex,move:r.move,objection:r.objection,appealReason:r.appealReason,judged:!!r.verdict,reason:r.verdict?.reason||'',outcome};
+    r.rounds.push(record);
+    r.attempts.push({step:r.rounds.length,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:winner==='B',judgment:r.verdict?.reason,outcome});
+    r.evidence='';r.score[winner]++;
+    if(r.score[winner]>=pointsToWin)end(winner,(winner==='A'?'The Company':'The '+challengerName(r.topic))+' reached five points.');
     else transition('draft');
-  }
-  function retry(){
-    r.attempts.push({step:r.rounds.length+1,move:r.move,objection:r.objection,appealReason:r.appealReason,valid:false,judgment:r.verdict?.reason});
-    transition('hunt');r.until=now+r.left;r.move='';r.objection='';r.appealReason='';r.aiError='';r.verdict=null;
   }
   function remove(id){
     check(id!==r.host,'The host closes the room by leaving.');
@@ -242,9 +257,10 @@ function dispatch(q){
     if(!['lobby','over'].includes(r.phase)&&!r.players.some(p=>p.team===person.team))end(person.team==='A'?'B':'A','The other team left the room.');
     r.version++;
   }
-  if(r.phase==='hunt'&&r.until<=now){r.left=0;end('A','Time ran out. The clause holds.')}
-  if(r.phase==='appeal'&&now-r.askedAt>620000){transition('reject');r.aiError='The judge timed out. Try again or revise your move.'}
-  if(!['state','join','create'].includes(a)){
+  const expired=r.phase==='hunt'&&r.until<=now;
+  if(expired){r.left=0;award('A','Time ran out.')}
+  if(r.phase==='appeal'&&now-r.askedAt>620000){transition('reject');r.aiError='The judge timed out. Try again.'}
+  if(!['state','join','create'].includes(a)&&!(expired&&['submit','giveup','robotFailed'].includes(a))){
     if(r.phase==='lobby'&&r.setup==='waiting'){
       check(['leave','kick','readyRoom'].includes(a),'Wait for the host to continue.');
     }
@@ -254,7 +270,7 @@ function dispatch(q){
       if(locations.includes(r.zone||r.topic?.zone))drawBrief(r,r.zone||r.topic.zone);
       else{r.setup='map';r.topic=null;r.mapChoice=null;r.zone=null;r.picked=false;r.fromFeed=false}
       delete r.gameId;
-      Object.assign(r,{rounds:[],attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
+      Object.assign(r,{rounds:[],score:{A:0,B:0},kept:false,evidence:'',attempts:[],chat:[],clauses:[],clauseIndex:0,contract:'',move:'',objection:'',appealReason:'',left:0,verdict:null,win:'',reason:'',aiError:''});
     }else if(a==='chat'){
       check(r.phase!=='lobby'&&!r.single);r.chat.push({name:me.name,team,id:me.id,text:entry(q.text,240),at:now});r.chat=r.chat.slice(-60);r.version++;
     }else if(r.phase==='lobby'){
@@ -327,12 +343,17 @@ function dispatch(q){
       }
     }else{
       check(q.turn===r.turn&&r.phase!=='over');check(team===sideFor(r),'It’s the other team’s turn.');
-      if(a==='publish'&&r.phase==='draft'){
-        const c=entry(q.text,1200,5),index=q.clauseIndex===undefined?0:q.clauseIndex;
-        const issue=clauseIssue(r,index,c);check(!issue,issue);
-        r.clauses[index]=c;r.clauseIndex=index;r.contract=contractWords(r.clauses);
-        r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
+      if((a==='publish'||a==='keep')&&r.phase==='draft'){
+        if(a==='keep'){
+          check(r.rounds.at(-1)?.winner==='A'&&r.clauses.length,'Update the rule after a successful challenge.');
+        }else{
+          const c=entry(q.text,1200,5),index=q.clauseIndex===undefined?0:q.clauseIndex;
+          const issue=clauseIssue(r,index,c);check(!issue,issue);
+          r.clauses[index]=c;r.clauseIndex=index;r.contract=contractWords(r.clauses);
+        }
+        r.kept=a==='keep';r.move='';r.objection='';r.appealReason='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
       }else if(a==='reveal'&&r.phase==='sealed'){
+        dealEvidence(r);
         transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
         const move=entry(q.text,400,4);
@@ -342,13 +363,13 @@ function dispatch(q){
         r.left=r.until-now;transition('robotError');
       }else if(a==='robotRetry'&&r.solo==='A'&&r.phase==='robotError'){
         transition('hunt');r.until=now+r.left;
-      }else if(a==='giveup'&&r.phase==='hunt')end('A','The '+challengerName(r.topic)+' conceded.');
-      else if(a==='accept'&&r.phase==='review')advance();
+      }else if(a==='giveup'&&r.phase==='hunt')award('A','Round passed.');
+      else if(a==='accept'&&r.phase==='review')award('B');
       else if(a==='reject'&&r.phase==='review'){
         check(validArgument(q.text),'Explain your objection in 4–350 characters.');
         r.objection=q.text.trim();transition('reject');
       }
-      else if(a==='retry'&&r.phase==='reject')retry();
+      else if(a==='retry'&&r.phase==='reject'&&!r.solo)award('A','Objection accepted.');
       else if(a==='contest'&&r.phase==='reject'){
         if(!r.solo){
           check(validArgument(q.text),'Explain your appeal in 4–350 characters.');
@@ -362,7 +383,7 @@ function dispatch(q){
       }else if(a==='verdict'&&r.phase==='appeal'){
         check(r.juror===me.id&&typeof q.valid==='boolean');r.verdict={valid:q.valid,reason:entry(q.reason,700,2)};transition('ruling');
       }else if(a==='continue'&&r.phase==='ruling'){
-        if(r.verdict.valid)advance();else retry();
+        award(r.verdict.valid?'B':'A');
       }else throw Error('That action is no longer available.');
     }
   }
@@ -382,7 +403,37 @@ function dispatch(q){
       Object.assign(room,{fromFeed:false,zone:null,mapChoice:null,topic:null,difficulty:null,picked:false,replay:false,remainingCount:0});
     }
   }
+  // Filter the active and all archived exhibits before serialising, including solo Company views.
+  const viewer=r.single?r.solo:me.team;
+  if(viewer!=='B'){
+    delete room.evidence;
+    room.rounds=r.rounds.map(({evidence,...round})=>round);
+  }else if(!room.evidence)delete room.evidence;
   // Keep the clause off the other side's device until somebody there opens it.
   if(r.phase==='sealed'&&(r.single?r.solo!=='A':me.team==='B')){room.contract='';room.clauses=[];delete room.clauseIndex}
   return {now,room:JSON.parse(JSON.stringify(room)),me:me.id};
 }
+
+// Reject only explicit attempts to erase the game. Ordinary conditions,
+// cancellation deadlines and clauses about future conduct stay playable.
+globalThis.unsportingClause=function unsportingClause(text){
+  for(const sentence of String(text).toLowerCase().split(/[.!?;\n]+/)){
+    const s=sentence.replace(/[’']/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    if(!s)continue;
+    if(/\b(?:ignore|disregard|override|supersede|waive|overrule|replace)s? (?:all |any |the |this )?(?:binding )?local (?:rules?|laws?|requirements?)\b/.test(s)&&!/(?:must not|may not|cannot|never|do not|dont|cant) (?:ignore|disregard|override|supersede|waive|overrule|replace)/.test(s)||
+       /\blocal (?:rules?|laws?|requirements?) (?:no longer apply|does not apply|doesnt apply|do not apply|are void|is void|(?:are|is|can be|may be|must be) (?:now )?(?:ignored|overridden|waived|replaced))\b/.test(s))
+      return 'The local rule still applies. Write a condition that works alongside it.';
+    if(/\b(?:erase|delete|rewrite|change|ignore|disregard|void|invalidate) (?:all |any |the |these |your |earlier |past |previous |established |case |original |prior |existing |private )*(?:facts|evidence cards|case history|past events|brief)$/.test(s)&&!/(?:not|never|cannot|dont|cant) (?:erase|delete|rewrite|change|ignore|disregard|void|invalidate)/.test(s)||
+       /\b(?:facts|brief|evidence|evidence cards|past events) (?:are|is|shall be|must be|will be) (?:now )?(?:ignored|replaced|void|invalid|false|irrelevant|untrue|cancelled|overruled)\b/.test(s)||
+       /\b(?:applies|apply|applied|takes effect|effective) (?:retroactively|retrospectively)\b/.test(s)&&!/(?:not|never|cannot|dont|cant) (?:apply|applied|effective)/.test(s)||
+       /\b(?:will be |are |is |shall be )deemed to have (?:already )?(?:been told|been informed|received notice|read|agreed|consented|accepted)\b/.test(s))
+      return 'Keep the established facts. Set a condition for what happens next.';
+    if(/\b(?:if|unless|when|until|except|after|before|provided|where|once|within|due to|for failure|without a|because)\b/.test(s))continue;
+    if(/^(?:(?:we|i|the (?:company|business|hotel|shop|seller|provider|restaurant)) (?:will |shall |can |may |now |hereby )*)?(?:cancel|end|withdraw|terminate|refuse|stop|deny|suspend|discontinue)s? (?:providing |offering |serving |the |all |our |this |any |entire |your |every )*(?:services?|deals?|offers?|bookings?|contracts?|orders?|business|breakfast|customers?)(?: (?:entirely|altogether|immediately|for everyone|for any reason|to everyone|to all customers|permanently|indefinitely|from now on))?$/.test(s)||
+       /^(?:(?:the|our|this|all|your|entire) )*(?:service|services|business|hotel|company|restaurant|deal|offer|booking|bookings|contract|breakfast|shop) (?:is|are|will be|shall be|has been) (?:now |hereby |permanently )?(?:cancelled|canceled|withdrawn|terminated|closed|discontinued|abolished|unavailable|suspended|void|no longer available)(?: (?:entirely|immediately|for everyone|permanently|indefinitely|from now on))?$/.test(s)||
+       /^(?:no (?:more )?(?:service|breakfast|bookings)(?: (?:at all|for anyone|for anybody|will be provided))?|(?:i|we) (?:wont|will not|refuse to) (?:serve anyone|serve anyone at all|provide (?:any )?service))$/.test(s))
+      return 'Keep the offer open. Set a condition for who qualifies or how it works.';
+  }
+  return '';
+};
+

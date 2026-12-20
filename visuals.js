@@ -168,6 +168,47 @@ function board(step,wide=false,unfold=false,portraitView=false){
    '<rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--paper)" stroke-width="7"/><rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>'+pieceMark+'</g></svg>';
 }
 
+// Both lanes share the same bends. Transpose the geometry on phones so the
+// Company remains first (left on phones, top on wider screens) and type stays upright.
+function raceBoard(score,winner,portrait=false){
+ const orient=(x,y)=>(portrait?[y,x]:[x,y]).map(n=>+n.toFixed(1));
+ const vars=(name,[x,y])=>'--x'+name+':'+x+'px;--y'+name+':'+y+'px;';
+ const lane=(side,index)=>{
+   const label=index?(typeof teams==='undefined'?'Customer':teams.B):'Company';
+   const step=Math.max(0,Math.min(5,Math.trunc(score[side])||0));
+   const moves=side===winner&&step>0;
+   const start=moves?step-1:step;
+   // Offset each edge along the normal so every panel is the same thickness.
+   const point=(t,offset=0)=>{
+     const a=t*Math.PI/3,slope=-34*Math.PI/300*Math.cos(a);
+     const d=offset/Math.hypot(1,slope);
+     return orient(56+100*t-d*slope,96+146*index-34*Math.sin(a)+d);
+   };
+   const tiles=Array.from({length:6},(_,n)=>{
+     const edge=offset=>Array.from({length:13},(_,i)=>point(n+i/12,offset));
+     const panel=edge(-40).concat(edge(40).reverse()).join('L');
+     const fold='transform-origin:'+point(n).join('px ')+'px;--delay:'+(50+n*90)+'ms;--tilt:'+(n%2?1:-1);
+     const filled=n<step,paint=filled?'var(--lane)':'var(--side)';
+     const numeral='<text class="'+(n?'num':'origin')+'" transform="translate('+point(n+.5)+')" y="'+(n?14:7)+'" fill="'+(filled?'var(--paper)':'var(--ink)')+'">'+(n||'Start')+'</text>';
+     // Reveal the tile as its counter lifts, so Start never peeks out under it.
+     const face=n!==start?numeral:moves?'<g class="vacated">'+numeral+'</g>':'';
+     return '<g class="fold" style="'+fold+'"><path d="M'+panel+'Z" fill="'+paint+'" stroke="var(--ink)" stroke-width="2"/>'+face+'</g>';
+   }).join('');
+   const pos=point(step+.5),prev=point(start+.5),mid=point(step);
+   mid[portrait?0:1]-=24;
+   const token=moves?'<g class="piece" style="'+vars('a',prev)+vars('m',mid)+vars('b',pos)+'">':
+     '<g transform="translate('+pos+')"><g class="resting-piece">';
+   const marker='<rect transform="rotate(45)" x="-23" y="-23" width="46" height="46" rx="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"/>'+
+     (moves?'<text class="counter before-jump" y="9" fill="var(--lane)">'+start+'</text>':'')+
+     '<text class="counter'+(moves?' after-jump':'')+'" y="9" fill="var(--lane)">'+step+'</text></g>'+(moves?'':'</g>');
+   const rays=moves?'<g transform="translate('+pos+')"><g class="landing" stroke="var(--lane)" stroke-width="3" stroke-linecap="round">'+
+     Array.from({length:8},(_,i)=>'<path transform="rotate('+(22.5+45*i)+')" d="M0 -35v-9"/>').join('')+'</g></g>':'';
+   return '<g class="race-lane side-'+side+'" role="img" aria-label="'+label+' · '+step+' of 5">'+tiles+rays+token+marker+'</g>';
+ };
+ return '<svg class="race-board'+(portrait?' vertical':'')+'" viewBox="0 0 '+(portrait?'338 712':'712 338')+'" text-anchor="middle">'+
+   lane('A',0)+lane('B',1)+'</svg>';
+}
+
 // Photos are served at display size. The same grain and tone treatment applies to every case.
 const photoFocus={'C-N-FR-02':88,'C-N-PH-01':89,'C-L07-15':25,'C-L05-16':64,'C-N-FR-05':54};
 function briefArt(t,large=false,index=0){

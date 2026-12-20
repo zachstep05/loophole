@@ -189,7 +189,7 @@ async function recordResult(room){
  if(!['A','B'].includes(who)||accountData.games[id]||savingMatches.has(id))return;
  savingMatches.add(id);
  const sameTitle=!room.topic.id&&briefs.some(b=>!b.zone&&b.title===room.topic.title);
- const result={title:room.topic.title+(sameTitle?' (custom)':''),region:room.topic.zone||'Worldwide',at:databaseAPI.serverTimestamp(),role:who,mode:room.solo?'solo':'online',steps:room.rounds.length,win:who===room.win};
+ const result={title:room.topic.title+(sameTitle?' (custom)':''),region:room.topic.zone||'Worldwide',at:databaseAPI.serverTimestamp(),role:who,mode:room.solo?'solo':'online',steps:room.score?.B??room.rounds.length,win:who===room.win};
  try{await databaseAPI.set(databaseAPI.ref(gameStore,'players/'+accountId+'/games/'+id),result)}
  catch{toast('This result hasn’t synced. Reconnect and retry.');if($('#sync-game'))$('#sync-game').hidden=false}
  finally{savingMatches.delete(id)}
@@ -302,9 +302,38 @@ function openProfile() {
 }
 
 
+const argumentRoutes={
+ Wording:['What exactly does the clause cover?', 'The clause only mentions …', 'The rule says “[exact words]”. I can still [your move].'],
+ Disclosure:['When did you first hear about that condition?', 'I was told … only after …', 'I first saw [condition] after [event], so [why the timing matters].'],
+ Evidence:['What can you prove that changes the outcome?', 'My evidence shows …', 'I can show [fact]. That matters because [effect on the rule].'],
+ Exceptions:['Who or what falls outside the rule?', 'This is different because …', 'This applies to [group or situation]. My case is different because [exception].'],
+ Interpretation:['Which word could mean two different things?', 'I understood the words … to mean …', 'I read “[term]” as [another meaning]. That lets me [your move].']
+};
+function routeQuestion(room,key){
+ if(!key)return 'Pick an angle or make your own argument.';
+ if(room.topic.id==='C-L05-16')return {
+   Wording:'What exactly counts towards the 10 kg limit?',
+   Disclosure:'Where was the €20 charge shown before payment?',
+   Evidence:'What could prove the weight or the fare you agreed to?',
+   Exceptions:'Which items might travel outside the checked bag?',
+   Interpretation:'What could “ski bag included” mean to a passenger?'
+ }[key];
+ if(room.topic.id==='C-N-FR-02')return {
+   Wording:'Who has to collect each pastry?',
+   Disclosure:'When did the hotel explain the takeaway limit?',
+   Evidence:'What does the breakfast booking prove?',
+   Exceptions:'Is every way of collecting breakfast covered?',
+   Interpretation:'Does “per guest” describe the portion or the person collecting it?'
+ }[key];
+ return argumentRoutes[key][0];
+}
+function routePlaceholder(key){
+ return argumentRoutes[key]?.[1]||'I can still … because your rule only says …';
+}
 // Drafts are editable, and bracketed prompts cannot be submitted as moves.
 function writingHint(room,id) {
- const n=Math.min(room.rounds.length,4);
+ const n=room.rounds.length?1+(room.rounds.length-1)%4:0;
+ if(id==='move'&&typeof currentRoute==='function'&&currentRoute())return argumentRoutes[currentRoute()][2];
  if(id==='reason')return 'The clause says “[exact words]”, but your move [how it breaks the rule].';
  if(id==='appealReason')return 'I disagree because [why the objection misses your point].';
  if(!n&&room.topic?.id==='C-L05-16'&&id==='draft')return 'The €20 fee applies when [what counts as overweight] and [how we show the fee].';
@@ -316,7 +345,7 @@ function writingHint(room,id) {
   'The '+challengerName(room.topic)+' must meet [condition] even if [exception].'
  ][n];
  const old=room.attempts.at(-1);
- if(old&&!old.valid&&old.step===n+1)return 'This follows “[exact words]” because [why it fits].';
+ if(old&&!old.valid&&old.step===room.rounds.length+1)return 'This follows “[exact words]” because [why it fits].';
  if(!n&&room.topic?.id==='C-L05-16'&&id==='move')return 'My booking showed [what I saw]. That matters because [which part of the clause it affects].';
  return [
   'I can [your move] because the clause only says “[exact words]”.',
@@ -328,7 +357,15 @@ function writingHint(room,id) {
 }
 function blanks(field){
  if(!field?.value?.includes('['))return [];
- const prompts=writingHint(state,field.id);
+ const prompts=field.id==='move'?[...Object.values(argumentRoutes).map(a=>a[2]),
+ 'I can [your move] because the clause only says “[exact words]”.',
+ 'I still meet [requirement] by [new approach].',
+ 'I read “[term]” to mean [another meaning], so I can [your move].',
+ 'I can do [required action] and still [unexpected result].',
+ 'This time I use [new gap] to [your move].',
+ 'This follows “[exact words]” because [why it fits].',
+ 'My booking showed [what I saw]. That matters because [which part of the clause it affects].'
+ ].join(' '):writingHint(state,field.id);
  return [...field.value.matchAll(/\[[^\]\n]+\]/g)].filter(m=>prompts.includes(m[0]));
 }
 function selectPrompt(field,slot){
@@ -441,10 +478,9 @@ function argumentFor(t,side){
 }
 function mySide(r){return r.solo||r.players.find(p=>p.id===selfId)?.team}
 function actor(t,side){return party(t,side)||teams[side]}
-function roleHeading(t,side,{showAction=false,mine=false}={}){
+function roleHeading(t,side,{mine=false}={}){
  const role=side==='A'?'Company':challengerName(t);
- const action=showAction?'<span class="role-action">'+(side==='A'?'Write the rule':'Find a loophole')+'</span>':'';
- return '<strong class="actor-name">'+esc(actor(t,side))+'</strong><span class="role-label">'+role+(mine?' (you)':'')+action+'</span>';
+ return '<strong class="actor-name">'+esc(actor(t,side))+'</strong><span class="role-label">'+role+(mine?' (you)':'')+'</span>';
 }
 function positions(t,selected){
  if(!t.client||!t.company)return '<p>'+esc(t.brief)+'</p>';
@@ -454,9 +490,8 @@ function positions(t,selected){
 }
 function roleInfo(side){
  const t=state.topic;
- const goal=side==='A'?t.brief:t.aim,stance=argumentFor(t,side);
- const quote=stance&&stance!==goal?'<span class="role-stance">“'+esc(stance.replaceAll('“','‘').replaceAll('”','’'))+'”</span>':'';
- return roleHeading(t,side,{showAction:true})+'<span class="role-aim">'+esc(goal)+'</span>'+quote;
+ const line=argumentFor(t,side).replaceAll('“','‘').replaceAll('”','’');
+ return roleHeading(t,side)+'<span class="role-stance">“'+esc(line)+'”</span>';
 }
 function rosterMember(p){
  const kick=isHost()&&p.id!==selfId?'<button class="kick" data-act="kick" aria-label="Remove '+esc(p.name)+'" data-id="'+p.id+'">'+icon('x')+'</button>':'';
@@ -569,12 +604,12 @@ function soloTeams(){
 function rolesStage(){
  const host=isHost(),bot=!!state.solo;
  const ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away));
- const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
+ const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time to challenge</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
  const teamsBlock=bot?soloTeams():'<div class="teams" role="group" aria-label="Choose a side">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(bot?'Choose your role':'Choose your side')+'</h2>'+
  briefIntro(state.topic)+teamsBlock+
- '<p class="win-condition">The '+teams.B+' needs five loopholes. The Company wins if time runs out.</p>'+
+ '<p class="win-condition">First to five points wins.</p>'+
  '<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
@@ -598,17 +633,22 @@ function clock(){
 function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
+function pastEvidence(){
+ if(!state||mySide(state)!=='B')return '';
+ const cards=evidenceFor(state);
+ return cards.length?'<div class="past-evidence"><strong>Your evidence</strong><ul>'+cards.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
+}
 function matchBrief(t){
  return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3>'+briefIntro(t)+
   '<details class="case-details"><summary>Details'+icon('down')+'</summary>'+positions(t,mySide(state))+
-  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+'</details></aside>';
+  (t.rule?'<p class="match-rule"><span>'+localRuleLabel(t)+'</span> '+esc(t.rule)+'</p>':'')+pastEvidence()+'</details></aside>';
 }
 const writingActions={draft:'publish',move:'submit',reason:'reject',appealReason:'judge'};
 function writer(id,label,limit,placeholder,value='',rows=3){
  const saved=readDraft(),draft=saved?.field===id?saved:null;
  if(draft)value=draft.text;
  const used=draft?.hintUsed||blanks({id,value}).length>0;
- return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
+ return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+(id==='draft'?'<span id="word-count">'+clauseWords(value)+' / 35 words</span>':'')+
  '<button type="button" data-act="hint" class="hint-toggle" aria-controls="'+id+'"'+(used?' hidden':'')+'>'+icon('bulb')+'<span>Hint</span></button></div>'+
  '<textarea id="'+id+'"'+(used?' data-hint-used="true"':'')+' required minlength="'+(id==='draft'?5:4)+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 }
@@ -631,7 +671,7 @@ function disputeDialog(appealing){
 function handover(){
  const mine=active();
  return '<section class="handover">'+icon('letter')+'<h2>'+(mine?'The clause is ready.':'Clause sent.')+'</h2>'+
- (mine?'<p>Open the clause to start the clock.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
+ (mine?'<p>Open the clause and your private evidence to start the clock.</p>'+btn('Reveal clause','reveal'):'<p>Waiting for the '+teams.B+'…</p>')+'</section>';
 }
 function faceDown(r){return r.phase==='sealed'}
 // Only public, revealed turns belong in the exchange. No team notes or drafts.
@@ -646,31 +686,31 @@ function exchange(r){
    messages.push('<div class="turn-message by-'+side+align+'"><span class="sender">'+esc(actor(r.topic,side))+'</span><div class="bubble">'+
     (what?'<strong>'+esc(what)+'</strong>':'')+'<p>'+esc(text)+'</p></div></div>');
  };
- const decision=(ok,reason)=>{
-   const words=reason?'Judge · '+(r.solo?(ok?'Accepted':'Rejected'):appealOutcome(ok)):'Accepted';
-   if(reason||ok)messages.push('<div class="decision"><strong>'+words+'</strong>'+(reason?'<p>'+esc(reason)+'</p>':'')+'</div>');
+ const decision=(ok,reason,outcome)=>{
+   const words=outcome||(reason?'Judge · '+(r.solo?(ok?'Accepted':'Rejected'):appealOutcome(ok)):'Accepted');
+   if(reason||ok||outcome)messages.push('<div class="decision"><strong>'+words+'</strong>'+(reason?'<p>'+esc(reason)+'</p>':'')+'</div>');
  };
  let lastStep=0;
  const clause=(n,snapshot)=>{
    if(n===lastStep||!snapshot.contract)return;
    lastStep=n;
    const i=snapshot.clauseIndex||0,terms=snapshot.clauses||[snapshot.contract];
-   const revised=n>1&&i<(r.rounds[n-2]?.clauses?.length||1);
+   const revised=!snapshot.kept&&n>1&&i<(r.rounds[n-2]?.clauses?.length||1);
    const completed=r.phase==='draft'||r.phase==='over'&&r.contract===r.rounds.at(-1)?.contract;
    const current=n===r.rounds.length+(completed?0:1);
    if(current&&terms.length>1){
-     const list=terms.map((c,j)=>'<li'+(j===i?' class="changed"':'')+'>'+esc(c)+(i===j?'<b>'+(revised?'Revised':'New')+'</b>':'')+'</li>').join('');
+     const list=terms.map((c,j)=>'<li'+(j===i&&!snapshot.kept?' class="changed"':'')+'>'+esc(c)+(i===j&&!snapshot.kept?'<b>'+(revised?'Revised':'New')+'</b>':'')+'</li>').join('');
      messages.push('<div class="turn-message by-A'+(mine==='A'?' outgoing':'')+'"><span class="sender">'+esc(actor(r.topic,'A'))+'</span><div class="bubble"><ol class="active-clauses" aria-label="Current clauses">'+list+'</ol></div></div>');
-   }else bubble('A','Clause '+(i+1)+(revised?' · Revised':''),terms[i]);
+   }else bubble('A','Clause '+(i+1)+(snapshot.kept?' · Unchanged':revised?' · Revised':''),terms[i]);
  };
  for(const a of r.attempts){
    clause(a.step,r.rounds[a.step-1]||r);
    bubble('B','',a.move);
    bubble('A','Objection',a.objection);
    bubble('B','Appeal',a.appealReason);
-   decision(a.valid,a.judgment);
+   decision(a.valid,a.judgment,a.outcome);
  }
- if(r.phase!=='draft'&&r.rounds.length<5){
+ if(r.phase!=='draft'){
    const n=r.rounds.length+1;
    if(r.phase!=='over'||r.contract!==r.rounds.at(-1)?.contract)clause(n,r);
    if(r.move&&r.move!==r.attempts.at(-1)?.move){
@@ -693,9 +733,11 @@ function clauseEditor(){
  const tabs=terms.map((_,j)=>'<button type="button" data-act="targetClause" data-index="'+j+'" aria-pressed="'+(j===i)+'">'+(terms.length===1?'Edit clause ':'Edit ')+(j+1)+'</button>');
  tabs.push('<button type="button" data-act="targetClause" data-index="'+terms.length+'" aria-pressed="'+adding+'">+ Add clause</button>');
  const choices=terms.length?'<div class="clause-options" role="group" aria-label="Change the rules">'+tabs.join('')+'</div>':'';
+ const hold=state.rounds.at(-1)?.winner==='A';
  const label=terms.length?(adding?'New clause ':'Clause ')+(i+1):'Your clause';
+ const keep=hold?'<button type="button" class="textbtn" data-act="keep">Keep '+(terms.length>1?'clauses':'clause')+'</button>':'';
  return choices+writer('draft',label,1200,terms.length?'Which action does this condition cover?':'What rule would stop '+actor(state.topic,'B')+'?',terms[i]||'',terms.length?3:4)+
-  '<p id="clause-advice" class="clause-advice" hidden></p><div class="foot">'+btn('Send clause','publish','','','disabled')+'</div>';
+  '<p id="clause-advice" class="clause-advice" hidden></p><div class="foot">'+keep+btn('Send clause','publish','','','disabled')+'</div>';
 }
 function targetClause(i){
  if(!state||busy||state.phase!=='draft'||!active()||!Number.isInteger(i)||i<0||i>state.clauses.length||i===draftIndex())return;
@@ -711,6 +753,31 @@ function targetClause(i){
  validateAction();
  $('#draft')?.focus({preventScroll:true});
 }
+// Guidance is private, optional and never becomes part of the submitted argument.
+function currentRoute(){
+ const key=readDraft()?.route;
+ return Object.hasOwn(argumentRoutes,key)?key:'';
+}
+function guidance(r){
+ const selected=currentRoute();
+ const fact=r.evidence?'<aside class="exhibit"><strong>Your evidence</strong> '+esc(r.evidence)+'</aside>':'';
+ const buttons=Object.keys(argumentRoutes).map(name=>'<button type="button" data-act="route" data-route="'+name+'" aria-pressed="'+(name===selected)+'" aria-controls="route-question">'+name+'</button>').join('');
+ return fact+'<div class="routes" role="group" aria-label="Ways to challenge">'+buttons+'</div><p id="route-question" aria-live="polite">'+esc(routeQuestion(r,selected))+'</p>';
+}
+function chooseRoute(key){
+ const field=$('#move');
+ if(!field||state?.phase!=='hunt'||!active()||!Object.hasOwn(argumentRoutes,key))return;
+ const choice=currentRoute()===key?'':key;
+ field.dataset.route=choice;
+ rememberDraft(field);
+ for(const button of main.querySelectorAll('[data-act="route"]'))button.setAttribute('aria-pressed',String(button.dataset.route===choice));
+ $('#route-question').textContent=routeQuestion(state,choice);
+ field.placeholder=routePlaceholder(choice);
+}
+function scoreLine(r){
+ const points=r.score||{A:0,B:r.rounds.length};
+ return 'Company '+points.A+' – '+points.B+' '+challengerName(r.topic);
+}
 function appealOutcome(valid){return valid?'Appeal upheld':'Objection upheld'}
 function roundView(){
  const r=state,p=r.phase,my=active(),step=r.rounds.length;
@@ -721,28 +788,30 @@ function roundView(){
  let out='';
  if(p==='draft'){
    if(!my)return waiting('The Company is writing the clause…');
-   out=caption(step?'Close the loophole.':'Set the rule.');
+   out=caption(r.rounds.at(-1)?.winner==='A'?'Your clause held.':step?'Close the loophole.':'Set the rule.');
+   if(!step)out+='<p class="draft-note">Keep the offer open. Respect the facts and the local rule.</p>';
    out+='<div id="clause-editor">'+clauseEditor()+'</div>';
  }else if(p==='hunt'){
    if(!my)return pending('<span id="thinking">The '+teams.B+' is looking for a loophole…</span>');
    const prior=r.attempts.at(-1);
    const retryMove=prior&&!prior.valid&&prior.step===step+1?prior.move:'';
-   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+writer('move','Your argument',400,'I can still … because your rule only says …',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
+   out=caption(retryMove?'Revise your argument.':'Find a loophole.')+guidance(r)+writer('move','Your argument',400,routePlaceholder(currentRoute()),retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Pass round</button>'+btn('Submit argument','submit','','','disabled')+'</div>';
  }else if(p==='robotError'){
    out=caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  }else if(p==='review'){
    if(!my)return pending('The Company is reviewing your argument…');
-   out=caption('Does their argument hold up?')+'<p class="review-test">Does their move follow the exact words and still beat your rule?</p><div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
+   out=caption('Does their argument hold up?')+'<p class="review-test">Does the wording leave a gap, or does their evidence contradict your clause?</p><div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
  }else if(p==='reject'&&r.solo){
    out=caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Your argument is saved.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  }else if(p==='reject'){
-   if(!my)return pending('The '+teams.B+' can try again or appeal…');
-   out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Revise argument','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
+   if(!my)return pending('The '+teams.B+' can accept or appeal…');
+   out=caption('The Company objects.')+(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept objection','retry','quiet')+btn('Appeal','appeal','','gavel')+'</div>';
  }else if(p==='appeal'){
    out=pending('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out=caption(r.solo?(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.'):appealOutcome(r.verdict.valid))+
-    ((my||r.solo)?btn(r.verdict.valid?(step===4?'Finish game':'Next round'):my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the '+teams.B+'…'));
+   const winner=r.verdict.valid?'B':'A',finish=(r.score?.[winner]??(winner==='B'?step:0))===pointsToWin-1;
+   out=caption(r.solo?(r.verdict.valid?'That counts.':'The clause holds.'):appealOutcome(r.verdict.valid))+
+    ((my||r.solo)?btn(finish?'Finish game':'Next round','continue','full'):waiting('Waiting for the '+teams.B+'…'));
  }
  return out;
 }
@@ -754,9 +823,9 @@ function gameScreen(){
  const turn=ended?'Final score':ruling?'Judge’s decision':judging?'AI judge':yourTurn?'Your turn':teams[side]+'’s turn';
  document.title=(ended?'Game over':yourTurn?'Your turn · '+teams[side]:turn)+' — Loophole';
  const name=party(r.topic,side);
- const who=ended?pos+' / 5':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
+ const who=ended?'':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)].filter(Boolean).join(' · ');
  const top='<header class="match-head">'+(ended?icon('flag'):judging||ruling?icon('gavel'):'')+
-   '<div class="identity" role="status" aria-live="polite" aria-atomic="true"><strong>'+turn+'</strong><small>'+esc(who)+'</small></div>'+
+   '<div class="identity" role="status" aria-live="polite" aria-atomic="true"><strong>'+turn+'</strong>'+(who?'<small>'+esc(who)+'</small>':'')+'<span class="match-score">'+esc(scoreLine(r))+'</span></div>'+
    (!single&&!ended?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</header>';
  const track=(ended?'':matchBrief(r.topic))+exchange(r);
  const result='<div class="ending by-'+r.win+'">'+stars()+'<h2>'+(mySide(r)===r.win?'You win!':r.win==='A'?'The Company wins.':'The '+teams.B+' wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
@@ -770,6 +839,12 @@ function validateAction(){
    if(!field||!button)continue;
    const val=field.value.trim();
    const repeated=id==='move'&&state.attempts.some(a=>normal(a.move)===normal(val));
+   const counter=id==='draft'&&$('#word-count');
+   if(counter){
+     const count=clauseWords(val);
+     counter.textContent=count+' / 35 words';
+     counter.classList.toggle('over',count>clauseLimit);
+   }
    const problem=id==='draft'&&val.length>=5?clauseIssue(state,draftIndex(),val):'';
    const note=id==='draft'&&$('#clause-advice');
    if(note){
@@ -830,14 +905,15 @@ function endAdvance(resume=true){
 function showAdvance(previous){
  const layer=$('#advance'),n=state.rounds.length;
  if(!layer||!previous?.gameId||previous.gameId!==state.gameId||previous.rounds.length+1!==n||
-    !['draft','over'].includes(state.phase)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    !['draft','sealed','over'].includes(state.phase)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  const vertical=matchMedia('(max-aspect-ratio: 4/5)').matches;
- layer.innerHTML='<h2 id="step-title">'+(n===5?'Finish!':'Step '+n+' of 5')+'</h2>'+board(n,true,true,vertical)+
+ const winner=state.rounds.at(-1).winner||'B',finished=state.phase==='over';
+ layer.innerHTML='<h2 id="step-title">'+teams[winner]+(finished?' wins!':' scores')+'</h2><p class="race-score">'+esc(scoreLine(state))+'</p>'+raceBoard(state.score||{A:0,B:n},winner,vertical)+
     '<button type="button" class="textbtn" id="skip-advance" data-act="skipAdvance">Skip'+icon('arrow')+'</button>';
  main.inert=bar.inert=true;
  layer.hidden=false;
  $('#skip-advance')?.focus({preventScroll:true});
- if(n<5)landingSound=setTimeout(()=>beep('step'),1340);
+ if(!finished)landingSound=setTimeout(()=>beep('step'),1340);
  advanceTimer=setTimeout(endAdvance,2300);
  return true;
 }
@@ -934,6 +1010,7 @@ function remember(){
 function rememberDraft(field){
  if(!state?.gameId||!accountId||!Object.hasOwn(writingActions,field?.id))return;
  const data={owner:accountId,game:state.gameId,turn:state.turn,field:field.id,hintUsed:field.dataset.hintUsed==='true',text:field.value.slice(0,1200),at:Date.now()};
+ if(field.id==='move')data.route=field.dataset.route??currentRoute();
  if(field.id==='draft'){
    const last=readDraft();
    data.clauseIndex=draftIndex(last);
@@ -1083,7 +1160,7 @@ async function appeal(solo=false,text=''){
  try{
    const answer=await judgeAppeal({caseId:r.topic.id,zone:r.topic.zone,role:teams.B,situation:r.topic.intro,stances:r.topic.stances,
      goal:r.topic.brief,company:r.topic.company,client:r.topic.client,intent:r.topic.aim,contract:fullTerms(r),clauses:r.clauses,
-     move:r.move,rejection:r.objection,appealReason:r.appealReason,previous:r.rounds.map(x=>x.move)},msg=>{
+     move:r.move,rejection:r.objection,appealReason:r.appealReason,facts:evidenceFor(r.solo==='A'?match:r),previous:r.rounds.filter(x=>x.winner!=='A').map(x=>x.move)},msg=>{
      if(current()){progressText=msg;if($('#progress'))$('#progress').textContent=msg}
    },review.signal);
    if(current())await act('verdict',answer);
@@ -1130,6 +1207,7 @@ function handle(action,b){
   case 'back':act('back');break;
   case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
   case 'reveal':act('reveal');break;
+  case 'route':chooseRoute(b.dataset.route);break;
   case 'hint':useHint(b);break;
   case 'pin':chooseRegion(b.dataset.id);break;
   case 'soloJudge':act('contest');break;
@@ -1156,11 +1234,11 @@ function handle(action,b){
   case 'appeal':disputeDialog(true);break;
   case 'judge':appeal(false,$('#appealReason').value.trim());break;
   case 'cancel':act('cancel');break;
-  case 'giveup':confirmChoice('Concede the match?','The Company will win.','concede','Concede');break;
+  case 'giveup':confirmChoice('Pass this round?',state.score?.A===4?'The Company will win the match.':'The Company gets one point.','concede','Pass round');break;
   case 'concede':act('giveup');break;
   case 'chat':teamChat();break;
   case 'reset':if(state?.solo&&(state.phase==='robotError'||state.phase==='reject'))act(action);break;
-  case 'accept':case 'retry':case 'continue':act(action);break;
+  case 'keep':case 'accept':case 'retry':case 'continue':act(action);break;
  }
 }
 document.addEventListener('input',e=>{
