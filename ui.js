@@ -372,6 +372,7 @@ function toast(msg){
 }
 function head(){
  if(mode==='auth'||!accountData?.nickname){bar.innerHTML='';return}
+ if(!state||state.phase==='lobby')document.title='Loophole';
  const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
  const guide='<button class="how" data-act="help">'+icon('book')+'How to play</button>';
  const left=state?'<div class="brand">'+logotype()+'</div>':guide;
@@ -399,11 +400,11 @@ function roomForm(){
  $('#code').focus();
 }
 function help(){
- dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a rule for the Client. After each successful move, close that loophole.</p></div></div>'+
+ dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a clause for the Client. Close each loophole they find.</p></div></div>'+
  '<div>'+portrait('B')+'<div><h3>Client</h3><p>Follow the clause and the local rule. Show how the Company still loses out.</p></div></div></div>'+
- '<div class="example"><p><strong>Hotel</strong> “Guests may not take bathrobes home.”</p><p><strong>Guest</strong> “I took mine to my office. The rule only mentions home.”</p><p><strong>Hotel</strong> “Bathrobes must stay in the hotel.”</p></div>'+
- '<p>The Company accepts or objects. The Client can revise or appeal to the judge. In solo games the judge checks every move.</p>'+
- '<p><strong>The Client wins by finding five different loopholes. The Company wins if the clock runs out.</strong></p>'+
+ '<div class="example"><p><strong>Hotel</strong> “Guests may not take bathrobes home.”</p><p><strong>Guest</strong> “I took mine to work. The rule only mentions home.”</p><p><strong>Hotel</strong> “Bathrobes must stay in the hotel.”</p></div>'+
+ '<p>If the Company objects, revise your argument or ask the judge. In solo games, the judge checks every move.</p>'+
+ '<p><strong>Five different loopholes win the game for the Client. If time runs out, the Company wins.</strong></p>'+
  '<p class="meta">Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
 function party(t,side){return side==='A'?t?.company:t?.client}
@@ -593,7 +594,7 @@ function roundView(){
  }
  if(p==='robotError')return caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='review'){
-   out=(my?caption('Does this loophole count?'):pending('The Company is reviewing your argument…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent');
+   out=(my?caption('Does it count?'):pending('The Company is reviewing your argument…'))+quote('Clause',r.contract,'clause')+quote('Client’s argument',r.move,'accent');
    if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('Accept','accept','positive','check')+'</div>';
    return out;
  }
@@ -616,6 +617,7 @@ function gameScreen(){
  const ruling=r.phase==='ruling',shared=single&&!r.solo,side=ended?r.win:sideFor(r);
  const yourTurn=!shared&&active()&&!ended&&!judging&&!ruling;
  const turn=ended?'Final score':ruling?'Judge’s decision':judging?'AI judge':yourTurn?'Your turn':teams[side]+'’s turn';
+ document.title=(ended?'Game over':yourTurn?'Your turn · '+teams[side]:turn)+' — Loophole';
  const name=party(r.topic,side);
  const who=ended?pos+' / 5':[(yourTurn?teams[side]:''),(!judging&&!ruling&&name?name:''),'Round '+(pos+1)+'/5'].filter(Boolean).join(' · ');
  const top='<div class="match-head '+(ended||judging||ruling?'neutral':'team-'+side)+'"><div class="identity" role="status" aria-live="polite">'+(ended?icon('flag'):judging||ruling?icon('gavel'):portrait(side))+
