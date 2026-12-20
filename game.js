@@ -43,17 +43,25 @@ function markBriefPlayed(r){
     if(!ids.includes(r.topic.id))ids.push(r.topic.id);
   }
 }
-function drawBrief(r,zone=r.zone,subject=''){
+function drawBrief(r,zone=r.zone,subject='',shuffle=false,replay=false){
   const counts=briefCounts(r);
   const pool=casesFor(zone,r.difficulty).filter(b=>!subject||b.subject===subject);
   check(pool.length,'No cases available for this selection.');
   const score=b=>counts.get(b.id)||0;
   const minimum=Math.min(...pool.map(score));
   // An exhausted pool only yields a preview. Starting it requires explicit replay consent.
+  if(shuffle&&minimum>0&&!replay)return;
   const options=pool.filter(b=>score(b)===minimum);
-  const choices=options.length>1?options.filter(b=>b.id!==r.topic?.id):options;
-  r.topic=choices[Math.floor(Math.random()*choices.length)];
-  r.zone=zone;r.picked=false;
+  // A shuffle deck tracks previews only for this selection, never as played games.
+  const allowReplay=shuffle&&replay&&pool.some(b=>score(b)>0)&&!pool.some(b=>b.id!==r.topic?.id&&!score(b));
+  const deck=allowReplay?pool.filter(b=>score(b)>0):options;
+  const choices=deck.length>1?deck.filter(b=>b.id!==r.topic?.id):deck;
+  const viewed=new Set(shuffle?r.previews:[]);
+  let next=choices.filter(b=>!viewed.has(b.id));
+  if(!next.length){viewed.clear();next=choices}
+  r.topic=next[Math.floor(Math.random()*next.length)];
+  viewed.add(r.topic.id);r.previews=[...viewed];
+  r.zone=zone;r.picked=allowReplay;
   // A replacement brief needs host confirmation again, even if a new player caused it.
   if(r.setup==='roles')r.setup='brief';
 }
@@ -188,13 +196,13 @@ function dispatch(q){
           r.setup=before;r.version++;
         }else if(a==='random'){
           check(r.setup==='brief','Return to the brief to change it.');
-          drawBrief(r,r.zone,q.subject);r.version++;
+          drawBrief(r,r.zone,q.subject,!q.subject,q.replay===true);r.version++;
         }else if(a==='time'){check([30,60,90,120,180,300].includes(q.seconds));r.seconds=q.seconds;r.version++}
         else if(a==='topic'){
           check(r.setup==='brief','Return to the brief to change it.');
           const chosen=localById.get(q.id);
           check(chosen&&chosen.zone===r.zone&&chosen.level===r.difficulty,'Choose a brief from the selected location.');
-          r.topic=chosen;r.picked=true;r.version++;
+          r.topic=chosen;r.previews=[chosen.id];r.picked=true;r.version++;
         }else if(a==='start'){
           check(r.setup==='roles','Choose a location and confirm the brief first.');
           const selected=localById.get(r.topic?.id);
@@ -238,7 +246,7 @@ function dispatch(q){
       }else throw Error('That action is no longer available.');
     }
   }
-  const {keys,seen,chat,playedBy,...rest}=r;
+  const {keys,seen,chat,playedBy,previews,...rest}=r;
   const unavailable=[...briefCounts(r).keys()].sort();
   const replay=r.phase==='lobby'&&unavailable.includes(r.topic?.id);
   const remainingCount=r.phase==='lobby'?casesFor(r.zone,r.difficulty).filter(b=>!unavailable.includes(b.id)).length:0;

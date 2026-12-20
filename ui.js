@@ -316,29 +316,25 @@ function openProfile() {
 }
 
 
-// All suggestions come from fixed text, without revealing the answer.
-function writingHint(room, role) {
-  const step = Math.min(room.rounds?.length || 0, 4);
-  if (role === 'A') {
-    if (!step) return 'What should the Client have to do? Start with “The Client must…” and name a specific action.';
-    return [
-      '',
-      'What made the last move possible? Keep the original promise and add “This must include…”',
-      'Could two people read a word differently? Try “In this clause, … means …”',
-      'How will the Company check the result? Try “The Client meets this requirement only when…”',
-      'Read your draft against all four moves. Where one still works, add “It is not enough to…”'
-    ][step];
-  }
-  const last = room.attempts?.at(-1);
-  if (last && !last.valid && last.step === step + 1) {
-    return 'Try a different move. Name the exact words that allow it, then explain “The Company still misses out because…”';
-  }
+// Short prompts help people start writing without suggesting the solution.
+function writingHint(room,role) {
+  const step=Math.min(room.rounds?.length||0,4);
+  if(role==='A')return [
+    'Start with “The Client must…” and name one action.',
+    'Close the last gap with “This must include…”',
+    'Define a tricky word. “In this clause, … means …”',
+    'How could the Company check that the Client complied?',
+    'Check all four moves. What does your clause still allow?'
+  ][step];
+  const last=room.attempts?.at(-1);
+  if(last&&!last.valid&&last.step===step+1)
+    return 'Quote the words that allow your move. Why do they fit?';
   return [
-    'Can you follow the words but miss the goal? Start with “I would…” and describe one concrete action.',
-    'Read the new wording. What else does it allow? Try “I still meet the clause because…”',
-    'Can a phrase mean two things? Try “I read ‘…’ to mean …, so I would…”',
-    'Compare the brief with the clause. Try “I can do everything required and the Company still won’t get…”',
-    'Find a fresh move that survives every change. Try “My move is different because…”'
+    'Try “I can follow the clause by… and still…”',
+    'What can you still do under the new wording?',
+    'Could a phrase mean two things? “I read … to mean …”',
+    'Try “I can do everything asked and the Company still…”',
+    'What makes this loophole different from the last four?'
   ][step];
 }
 
@@ -409,21 +405,7 @@ function help(){
  '<div class="example"><p>“Keep our robes in the hotel.”</p><p>“Guests may not take bathrobes home.”</p><p><em>“I posted mine to my tailor.”</em></p></div>'+
  '<p>The Company can accept a move or explain an objection. The Client can try again or ask the AI to decide. The clock pauses for review.</p><p class="meta">In single player, AI checks every move. Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
-function listCases(){
- const filter=$('#search').value.trim().toLowerCase(),subject=$('#subject').value;
- const seen=new Set(state.unavailable),replays=$('#replays')?.checked||false;
- const chosen=zoneCases().filter(x=>seen.has(x.id)===replays&&(!subject||x.subject===subject)&&(!filter||(x.title+' '+x.subject+' '+x.brief).toLowerCase().includes(filter)));
- $('#results').innerHTML=chosen.map(x=>'<button class="choice" data-act="topic" data-id="'+x.id+'">'+briefArt(x)+'<strong>'+esc(x.title)+'</strong><span class="meta">'+esc(x.subject)+'</span><span>'+esc(x.brief)+'</span></button>').join('')+(!chosen.length?'<p>No matching briefs.</p>':'');
- $('#results').scrollTop=0;
- const shuffle=modal.querySelector('[data-act="random"]');
- shuffle.disabled=replays||!chosen.length;
-}
-function cases(){
- const pool=zoneCases(),used=pool.filter(t=>state.unavailable.includes(t.id)).length;
- dialog('Choose a brief','<div class="filters"><input aria-label="Search briefs" type="search" placeholder="Search briefs" id="search"><div class="select"><select aria-label="Subject" id="subject"><option value="">All subjects</option>'+[...new Set(pool.map(c=>c.subject))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</div></div>'+
- '<div class="toolbar">'+btn('Surprise me','random','small','shuffle')+(used?'<label class="show-played"><input type="checkbox" id="replays" '+(used===pool.length?'checked':'')+'> Played</label>':'')+'</div><div id="results"></div>','cases','wide');
- listCases();$('#search').oninput=listCases;$('#subject').onchange=listCases;if($('#replays'))$('#replays').onchange=listCases;
-}
+
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
  return '<section class="team t'+t+(mine?' mine':'')+'"><div class="teamhd">'+portrait(t)+'<div><h3>'+teams[t]+'</h3><p class="meta">'+(t==='A'?'Write the clause':'Find loopholes')+'</p></div>'+
@@ -433,7 +415,6 @@ function teamBox(t){
 function multiplayer(){
  dialog('Multiplayer','<div class="mode-list">'+btn('Create room','create','full','add')+btn('Join room','join','quiet full','people')+'<div class="divider">or</div><button class="textbtn" data-act="single">Play on one device</button></div>','multi');
 }
-function zoneCases(){return casesFor(state.zone,state.difficulty)}
 function chooseRegion(zone){
  if(!isHost())return toast('The host chooses the location.');
  act('region',{zone:state.mapChoice===zone?null:zone});
@@ -457,26 +438,26 @@ function roomTools(){
 }
 function placeMap(){
  const host=isHost(),choice=state.mapChoice??null;
- const options=locations.map(id=>'<option value="'+id+'" '+(id===choice?'selected':'')+'>'+esc(regions[id])+'</option>').join('');
- const controls=host?'<div class="map-controls"><div class="map-choices">'+
-  btn('Random','randomRegion','pick-country','dice')+
-  '<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>'+
-  '<div class="select"><select aria-label="Choose a location from the list" id="zone"><option value="" disabled '+(!choice?'selected':'')+'>Choose from list</option>'+options+'</select><span>Choose from list</span>'+icon('down')+'</div></div>':'';
+ const controls=host?'<div class="map-controls">'+
+  '<button type="button" class="textbtn pick-country" data-act="randomRegion">'+icon('dice')+'Random</button>'+
+  '<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
  return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
   '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
   '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
 }
+function setupFooter(action,extra=''){
+ const status=action||'<span class="meta">Waiting for the host…</span>';
+ return '<footer class="setup-footer"><div class="location" aria-live="polite">'+countryFlag(state.zone)+
+  '<div>'+esc(regions[state.zone])+(extra?'<small>'+esc(extra)+'</small>':'')+'</div></div>'+status+'</footer>';
+}
 function difficultyStage(){
- const host=isHost(),available=levelsFor(state.zone),level=state.difficulty;
- const nav=host?'<nav class="setup-nav compact" aria-label="Setup controls">'+backButton('map')+'</nav>':'';
- const steps=difficulties.map(n=>'<button type="button" data-act="setDifficulty" data-level="'+n+'" aria-pressed="'+(n===level)+'" '+(available.includes(n)&&host?'':'disabled')+'>'+n+'</button>').join('');
- return nav+'<section class="panel setup difficulty-stage"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
+ const host=isHost(),level=state.difficulty;
+ const steps=difficulties.map(n=>'<button type="button" data-act="setDifficulty" data-level="'+n+'" aria-pressed="'+(n===level)+'" '+(host?'':'disabled')+'>'+n+'</button>').join('');
+ return '<section class="panel setup difficulty-stage"><div class="setup-content"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
  '<div class="level-control" style="--fraction:'+((level-1)*25)+'%">'+
- '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host&&available.length>1?'':'disabled')+'>'+
- '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div>'+
- '<div class="brief-foot"><span class="meta" aria-live="polite">'+esc(regions[state.zone])+' · '+
- (state.remainingCount?state.remainingCount+' new brief'+(state.remainingCount===1?'':'s'):'All played')+'</span>'+
- (host?btn('Next step','nextDifficulty'):'<span class="meta">Waiting for the host…</span>')+'</div></section>';
+ '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host?'':'disabled')+'>'+
+ '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div></div></section>'+
+ setupFooter(host?btn('Next step'+icon('arrow'),'nextDifficulty'):'',state.remainingCount?state.remainingCount+' new brief'+(state.remainingCount===1?'':'s'):'All played');
 }
 function nearestDifficulty(value){
  const levels=levelsFor(state.zone);
@@ -495,16 +476,24 @@ function setDifficulty(value){
  if(slider)slider.value=String(level);
  if(level!==state.difficulty)act('difficulty',{level});
 }
+function briefRule(t){
+ // The hidden copy still takes up its natural height, including wrapped citations.
+ return '<div class="rule-slot"><button class="rule-toggle" type="button" data-act="toggleRule" aria-controls="local-copy" aria-expanded="false"><strong>Local rule</strong>'+icon('down')+'</button>'+
+  '<div class="rule-copy" id="local-copy" aria-hidden="true" inert><p>'+esc(t.rule)+'</p>'+sourceNote(t)+'</div></div>';
+}
+function toggleRule(button){
+ const expanded=button.getAttribute('aria-expanded')!=='true',copy=$('#local-copy');
+ button.setAttribute('aria-expanded',String(expanded));
+ copy.setAttribute('aria-hidden',String(!expanded));
+ copy.inert=!expanded;
+}
 function briefStage(){
- const t=state.topic,host=isHost(),exhausted=state.replay&&state.remainingCount===0&&!state.picked;
- const shuffle=host&&zoneCases().some(x=>x.id!==t.id&&!state.unavailable.includes(x.id));
- const buttons=host?'<div class="case-tools">'+(shuffle?'<button class="textbtn" data-act="random">'+icon('shuffle')+'Shuffle</button>':'')+'<button class="textbtn" data-act="cases">'+icon('book')+'Browse</button></div>':'';
- const nav=host?'<nav class="setup-nav" aria-label="Brief controls">'+backButton('difficulty')+buttons+'</nav>':'';
- return nav+'<section class="panel setup brief-stage">'+
- (exhausted?'<h2>All played!</h2><p>Try another difficulty or browse past briefs.</p>':
- '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2>'+esc(t.title)+'</h2></div><p>'+esc(t.brief)+'</p>'+rule(t)+'</article>')+
- '<div class="brief-foot"><span class="meta" aria-live="polite">'+esc(regions[state.zone])+(!exhausted&&state.replay?' · Played':'')+'</span>'+
- (host?(exhausted?btn('Choose replay','cases'):btn('Use this brief','chooseBrief')):'<span class="meta">Waiting for the host…</span>')+'</div></section>';
+ const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
+ const shuffle=host?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
+ const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
+  '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2 aria-live="polite">'+esc(t.title)+'</h2></div><p>'+esc(t.brief)+'</p>'+briefRule(t)+'</article>';
+ return '<section class="panel setup brief-stage"><div class="setup-content">'+shuffle+body+'</div></section>'+
+  setupFooter(host?(exhausted?btn('Change difficulty','back'):btn('Use this brief','chooseBrief')):'',!exhausted&&state.replay?'Played':'');
 }
 function soloTeams(){
  return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+(t==='B'?'Find loopholes':'Write the clause')+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
@@ -514,16 +503,16 @@ function rolesStage(){
  const ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away));
  const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
- const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'<p class="meta">Waiting for the host…</p>';
- const nav=host?'<nav class="setup-nav'+(shared?' shared':'')+'" aria-label="Setup controls">'+backButton('brief')+'</nav>':'';
- return nav+'<section class="panel setup role-stage'+(shared?' shared':'')+'"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
- '<details class="recap"><summary>'+esc(state.topic.title)+' · '+esc(regions[state.zone])+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
- teamsBlock+'<div class="startblock">'+clockControl+start+'</div></section>';
+ const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
+ return '<section class="panel setup role-stage'+(shared?' shared':'')+'"><div class="setup-content"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
+ '<details class="recap"><summary>'+esc(state.topic.title)+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
+ teamsBlock+'<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
 function lobby(){
  const step=state.setup||'map';
  const stage=step==='map'?placeMap():step==='difficulty'?difficultyStage():step==='brief'?briefStage():rolesStage();
- return roomTools()+'<div class="setup-stage at-'+step+'">'+stage+'</div>';
+ const nav=step==='map'||!isHost()?'':'<nav class="setup-nav" aria-label="Setup controls">'+backButton({difficulty:'map',brief:'difficulty',roles:'brief'}[step])+'</nav>';
+ return roomTools()+'<div class="setup-stage at-'+step+'">'+nav+stage+'</div>';
 }
 function remaining(){return Math.max(0,Math.ceil((state.phase==='hunt'?state.until-Date.now()-delta:state.left)/1000))}
 function tick(){
@@ -538,14 +527,16 @@ function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
 let openedTurn=-1,hintTurn=-1;
-function briefRecap(t,showRule=true){
- return '<details class="recap"><summary>'+esc(t.title)+'</summary><p>'+esc(t.brief)+'</p>'+(showRule?rule(t):'')+'</details>';
+function matchBrief(t){
+ const ruleTitle=t.url?'<a href="'+esc(t.url)+'" title="'+esc(t.citation)+'" target="_blank" rel="noopener noreferrer" aria-label="Local rule source: '+esc(t.citation)+'">Local rule ↗</a>':'<b>Local rule</b>';
+ return '<aside class="match-brief" aria-label="Brief"><h3>'+esc(t.title)+'</h3><p>'+esc(t.brief)+'</p>'+
+  (t.rule?'<p class="match-rule">'+ruleTitle+' '+esc(t.rule)+'</p>':'')+'</aside>';
 }
 function writer(id,label,limit,placeholder,value='',rows=3){
  const open=state.turn===hintTurn,starter=id==='reason'?'Point to a specific phrase. Try “The clause says …, but your move …”':writingHint(state,sideFor(state));
- return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
+ return '<div class="writer"><div class="between"><div class="writing-label" data-space="'+esc(starter)+'"><label for="'+id+'">'+label+'</label>'+
+ '<p class="starter" id="starter" '+(open?'':'hidden')+'>'+esc(starter)+'</p></div>'+
  '<button type="button" data-act="hint" class="hint-toggle" aria-controls="starter" aria-expanded="'+open+'">'+icon('bulb')+'Hint</button></div>'+
- '<p class="starter" id="starter" '+(open?'':'hidden')+'>'+esc(starter)+'</p>'+
  '<textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
 }
 function flipHint(b){
@@ -567,29 +558,30 @@ function faceDown(r){
  return r.phase==='sealed'||(single&&!r.solo&&['review','reject'].includes(r.phase)&&openedTurn!==r.turn);
 }
 function roundView(){
- const r=state,p=r.phase,my=active(),step=r.rounds.length,t=r.topic;
+ const r=state,p=r.phase,my=active(),step=r.rounds.length;
  if(faceDown(r))return handover();
  const waiting=text=>'<div class="wait" role="status"><i></i>'+text+'</div>';
  const caption=(title)=>'<div class="between turn"><h2>'+title+'</h2>'+clock()+'</div>';
  const details='<details class="recap"><summary>View clause</summary><p>'+esc(r.contract)+'</p></details>';
  let out='';
  if(p==='draft'){
-   out=caption(step?'Close the loophole.':esc(t.title))+(step?briefRecap(t):'<p class="brief">'+esc(t.brief)+'</p>'+rule(t));
+   out=caption(step?'Close the loophole.':my?'Write a clause.':'Drafting the clause.');
    if(step)out+=quote('Last loophole',r.rounds.at(-1).move,'accent');
    if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Company’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
-   else out+=(step?details:'')+waiting('Drafting the clause…');
+   else out+=(step?details:'')+waiting('Waiting for the Company…');
    return out;
  }
  if(p==='hunt'){
-   out=caption(my?'Find a loophole.':'Will it hold?')+briefRecap(t,false)+quote('Clause',r.contract,'clause');
-   if(t.rule)out+='<p class="bound-rule"><b>Local rule</b> '+esc(t.rule)+'</p>';
-   if(my)out+=writer('move','Your loophole',400,'Find a gap in the wording…')+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
+   out=caption(my?'Find a loophole.':'Will it hold?')+quote('Clause',r.contract,'clause');
+   const prior=r.attempts.at(-1);
+   const retryMove=prior?.judgment&&!prior.valid&&prior.step===step+1?prior.move:'';
+   if(my)out+=writer('move','Your loophole',400,'Find a gap in the wording…',retryMove)+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
    else out+=waiting('<span id="thinking">Looking for a loophole…</span>');
    return out;
  }
  if(p==='robotError')return caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='review'){
-   out=caption('Does it count?')+briefRecap(t)+quote('Clause',r.contract,'clause')+quote('Loophole',r.move,'accent');
+   out=caption('Does it count?')+quote('Clause',r.contract,'clause')+quote('Loophole',r.move,'accent');
    if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('That counts','accept','positive','check')+'</div>';
    else out+=waiting('Considering the move…');
    return out;
@@ -603,9 +595,9 @@ function roundView(){
    out=caption('Checking the move.')+details+quote('Loophole',r.move,'accent')+
     waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out=caption(r.verdict.valid?'That counts.':'The clause holds.')+details+quote('Loophole',r.move,'accent')+
+   out=caption(r.verdict.valid?'That counts.':my?'Try again.':'The clause holds.')+details+quote('Loophole',r.move,'accent')+
     '<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>'+
-    ((my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Client…'));
+    ((my||r.solo)?btn(r.verdict.valid?'Move one space':my?'Edit move':'Resume round','continue','full'):waiting('Waiting for the Client…'));
  }
  return out;
 }
@@ -615,10 +607,9 @@ function gameScreen(){
  const side=ended?r.win:sideFor(r);
  const turn=ended?'Final score':judged?'AI judge':teams[side]+'’s turn';
  const who=ended?pos+' / 5':judged||single&&!r.solo?'Round '+(pos+1)+' of 5':(active()?'You':r.solo?'Computer':'Other team')+' · Round '+(pos+1);
- const wide=ended||r.phase==='ruling'||(r.phase==='draft'&&pos>0);
  const top='<div class="match-head '+(ended||judged?'neutral':'team-'+side)+'"><div class="identity" role="status">'+(ended?icon('flag'):judged?icon('gavel'):portrait(side))+
  '<span><strong>'+turn+'</strong><small>'+who+(r.topic?.zone?' · '+esc(regions[r.topic.zone]):'')+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
- const track=top+board(pos,wide);
+ const track=top+(ended?'':matchBrief(r.topic));
  const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
  return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
@@ -694,6 +685,7 @@ function render(previous){
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
  const keepDetails=!changed&&previous?.topic?.id===state.topic?.id;
  const ruleOpen=keepDetails&&main.querySelector('.localrule[open]'),recapOpen=keepDetails&&main.querySelector('.recap[open]');
+ const expandedRule=keepDetails&&main.querySelector('.rule-toggle[aria-expanded="true"]');
  const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
@@ -710,11 +702,11 @@ function render(previous){
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
  if(ruleOpen&&$('.localrule'))$('.localrule').open=true;
  if(recapOpen&&$('.recap'))$('.recap').open=true;
- if(focused?.id==='zone')$('#zone')?.focus({preventScroll:true});
+ if(keepDetails&&expandedRule&&$('.rule-toggle'))toggleRule($('.rule-toggle'));
  if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
  if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
  if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
- if(['randomRegion','nextRegion'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
+ if(['randomRegion','nextRegion','random','toggleRule'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
@@ -729,12 +721,33 @@ function remember(){
  save('session',JSON.stringify({code,token,single,host:isHost(),name:nickname,owner:accountId}));
  if(isHost())save('host',JSON.stringify(match));
 }
+// Only animate actual navigation and shuffles. Presence, timers and controls stay live.
+function drawUpdate(prev){
+ const room=state;
+ const steps=['map','difficulty','brief','roles'];
+ const moved=prev?.phase==='lobby'&&room.phase==='lobby'&&
+  (prev.setup!==room.setup||room.setup==='brief'&&(prev.topic?.id!==room.topic?.id||prev.picked!==room.picked));
+ if(!moved||document.hidden||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return render(prev);
+ const dir=steps.indexOf(prev.setup)>steps.indexOf(room.setup)?-1:1;
+ if(document.startViewTransition){
+   document.documentElement.style.setProperty('--slide',dir*14+'px');
+   const motion=document.startViewTransition(()=>{
+     if(state?.code===room.code&&state.version===room.version)render(prev);
+   });
+   return motion.updateCallbackDone;
+ }
+ const height=main.querySelector('.panel.setup')?.offsetHeight;
+ render(prev);
+ const next=main.querySelector('.panel.setup');
+ if(height&&next?.animate)next.animate([{height:height+'px',overflow:'clip'},{height:next.offsetHeight+'px',overflow:'clip'}],{duration:300,easing:'ease-in-out'});
+ main.querySelector('.setup-content,.atlas')?.animate?.([{opacity:0,transform:'translateX('+dir*14+'px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});
+}
 function update(res){
  if(res?.error)throw new Error(res.error);
  if(!res?.room||res.room.code!==code||state&&res.room.version<state.version)return;
  if($('#disconnected'))$('#disconnected').remove();const prev=state;state=res.room;selfId=res.me;delta=res.now-Date.now();
  const sync=state.version+'-'+state.players.map(x=>+x.away).join('')+'-'+(state.phase==='appeal'&&Date.now()+delta-state.askedAt>30000);
- if(lastSync!==sync||!prev||reconnecting){lastSync=sync;reconnecting=false;remember();render(prev)}
+ if(lastSync!==sync||!prev||reconnecting){lastSync=sync;reconnecting=false;remember();return drawUpdate(prev)}
 }
 function network(q){return single?Promise.resolve(dispatch(q)):remoteCall(q)}
 async function launch(join,local,solo=false){
@@ -761,7 +774,7 @@ async function act(action,data={}){
  if(busy||!state)return false;
  busy=true;
  try{
-   const reply=await network({action,code,token,turn:state.turn,...data});update(reply);
+   const reply=await network({action,code,token,turn:state.turn,...data});await update(reply);
    if(mode!=='chat'&&modal.open)closeModal();
    return true;
  }catch(e){toast(e.message);return false}
@@ -834,22 +847,17 @@ function handle(action,b){
   case 'invite':copy(inviter(),'Invite link');break;
   case 'copyCode':copy(code,'Room code');break;
   case 'switch':act('switch',{team:b.dataset.team});break;
-  case 'cases':cases();break;
-  case 'topic':act('topic',{id:b.dataset.id});break;
-  case 'random':{
-    if($('#search')?.value.trim()){
-      const options=[...modal.querySelectorAll('[data-act="topic"]')].map(x=>x.dataset.id);
-      const pool=options.length>1?options.filter(id=>id!==state.topic.id):options;
-      if(pool.length)act('topic',{id:pool[Math.floor(Math.random()*pool.length)]});
-    }else act('random',{subject:$('#subject')?.value||''});
+  case 'toggleRule':toggleRule(b);break;
+  case 'random':
+    if(state.remainingCount===1&&!state.replay)confirmChoice('Shuffle past briefs?','This is the last new brief at this difficulty.','shufflePlayed','Shuffle');
+    else act('random',{replay:!state.remainingCount});
     break;
-  }
+  case 'shufflePlayed':act('random',{replay:true});break;
   case 'start':
     if(sound)try{audioCtx??=new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}
-    if(state.replay&&!state.picked&&zoneCases().every(x=>state.unavailable.includes(x.id))){cases();break}
     act('start',{id:state.topic.id,replay:state.replay});break;
   case 'object':
-    dialog('Your objection',writer('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
+    dialog('Your objection',matchBrief(state.topic)+writer('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
     $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
@@ -871,6 +879,10 @@ document.addEventListener('input',e=>{
  if(e.target.id==='difficulty')previewDifficulty(e.target);
  else validateAction();
 });
+// Keep the insertion point and mobile keyboard when a writer opens a hint.
+document.addEventListener('pointerdown',e=>{
+ if(e.target.closest('.hint-toggle')&&document.activeElement?.matches('.writer textarea'))e.preventDefault();
+});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');
  if(b&&!b.disabled){handle(b.dataset.act,b)}
@@ -881,7 +893,7 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='enter')launch(!!$('#code'),false);
  if(e.target.id==='send'){const input=$('#note');if(await act('chat',{text:input.value})){input.value='';input.focus()}}
 });
-document.addEventListener('change',e=>{if(e.target.id==='difficulty')setDifficulty(+e.target.value);if(e.target.id==='zone'&&e.target.value)chooseRegion(e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
+document.addEventListener('change',e=>{if(e.target.id==='difficulty')setDifficulty(+e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
 window.addEventListener('loophole-network',e=>{if($('#status'))$('#status').textContent=e.detail.message});
 window.addEventListener('beforeunload',e=>{if(state&&!single&&isHost()&&state.players.length>1&&state.phase!=='over'){e.preventDefault();e.returnValue=''}});

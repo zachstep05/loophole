@@ -394,3 +394,132 @@ Object.assign(caseInk,{
   'L27-13':'<path fill="gold" d="M16 38 24 54H67L73 38Z"/><path fill="paper" d="M23 38V22H44V38ZM29 16H41V22H29Z"/><path fill="sky" d="M30 28H37V33H30Z"/><path fill="mint" d="M50 38 61 13 84 36 81 40 62 23 56 38Z"/><path d="M80 40V58"/><path fill="gold" d="M73 60Q73 67 83 68L87 56Z"/><path d="M12 55q6-5 12 0t12 0t12 0t12 0t12 0M16 66q6-5 12 0t12 0t12 0t12 0"/>',
   'L27-16':'<g transform="rotate(-5 30 46)"><path fill="paper" d="M20 66 17 35Q17 31 21 29L25 26V18H37V26L41 29Q45 31 45 35L42 66Q42 71 31 71Q20 71 20 66Z"/><rect x="23" y="14" width="16" height="7" rx="2" fill="mint"/><path fill="mint" d="M18 40H44L43 57H19Z"/><circle cx="31" cy="48" r="5" fill="paper"/></g><g transform="rotate(5 66 48)"><path fill="paper" d="M54 33H82L79 69H57Z"/><path fill="pink" d="M57 40H79L76 66H60Z"/><path d="M66 47 72 20H84M52 33H84"/><circle cx="72" cy="43" r="5" fill="gold"/></g>'
 });
+
+
+Object.assign(caseInk,{
+"N-FR-01":"<path d=\"M56 30c35-7 27 25 5 28m-3-21c19-5 17 9 4 14\"/><path fill=\"paper\" d=\"M17 17h42l-4 14q0 5 8 18c6 11 2 23-9 23H30c-13 0-17-11-11-23l8-15-2-9z\"/><path fill=\"sky\" d=\"M23 49q7-5 17-1t18-1c8 13 5 21-5 21H31c-10 0-14-9-8-19Z\"/><path d=\"M26 26h28M30 52l-2 6M68 50h22l-3 23H71z\" fill=\"paper\"/><path fill=\"sky\" d=\"M69 59q5-3 10 0t10 0l-2 14H71z\"/><path d=\"M36 13l-3-6m13 6 3-6\"/>",
+"N-FR-02":"<path fill=\"paper\" d=\"M51 27h28l-4 41H55z\"/><path fill=\"mint\" d=\"M52 38h26l-2 17H54z\"/><path fill=\"mint\" d=\"M49 23h32v6H49zm4-6h24l2 6H51z\"/><path d=\"M60 13q-4-3 0-7m9 7q4-4 1-7\"/><g transform=\"rotate(-14 36 55)\"><path fill=\"gold\" d=\"M10 67Q5 40 34 36q28-2 31 31l-16-7q-14-14-24 0Z\"/><path fill=\"gold\" d=\"M17 44l8 19 11-10-6-17q-8 0-13 8Zm36-3-7 20-11-8 4-17q7-1 14 5Z\"/><path fill=\"gold\" d=\"M26 37q7-6 18-1l-4 19H30Z\"/><path d=\"M14 56l5 5m35-9 6 8M31 42l1 5\"/></g>",
+"N-FR-03":"<path fill=\"mint\" d=\"M17 37 10 16q0-4 5-4h68q5 0 4 5l-7 20z\"/><path d=\"M22 30l-3-11h59l-3 11\"/><path fill=\"paper\" d=\"M17 37h63l10 24H8z\"/><path fill=\"gold\" d=\"M23 55q2-23 30-27l22 25z\"/><path fill=\"gold\" d=\"M28 49Q38 25 60 34l12 19z\"/><path d=\"M35 43q3-7 5 0t6 0 6 0 7 1 6-1M45 35l2-1m5 15 1 1\"/><path fill=\"mint\" d=\"M8 61h82l-5 13H13z\"/><path fill=\"paper\" d=\"M40 61h18v6H40z\"/>",
+"N-FR-04":"<path fill=\"gold\" d=\"M77 9a19 19 0 1 0 12 29Q65 40 77 9Z\"/><path d=\"M44 9v10m-5-5h10m37 3v7m-4-3h8M22 62 12 78m44-16 10 16m-47-8h40m-43 6h47\"/><rect x=\"15\" y=\"21\" width=\"48\" height=\"44\" rx=\"11\" fill=\"sky\"/><rect x=\"22\" y=\"29\" width=\"34\" height=\"17\" rx=\"3\" fill=\"paper\"/><path d=\"M39 29v17M27 40l5-5m13 5 5-5M35 56h8\"/><circle cx=\"26\" cy=\"56\" r=\"4\" fill=\"gold\"/><circle cx=\"52\" cy=\"56\" r=\"4\" fill=\"gold\"/>",
+"N-FR-05":"<path d=\"M68 42v31m-9 0h19M68 10v6\"/><path fill=\"pink\" d=\"M39 36q4-19 29-20 22 2 25 20v3q-6 8-13 0-6 8-12 0-7 8-14 0-7 8-15 0Z\"/><path fill=\"paper\" d=\"M54 39q0-15 14-23-4 10 0 23-7 8-14 0Z\"/><path d=\"M68 16q11 7 12 23M39 36h54\"/><path fill=\"gold\" d=\"M21 29h31l10 47h-6l-6-22H24l-5 22h-7z\"/><path fill=\"mint\" d=\"M21 29h31l-7 40H14Z\"/><path fill=\"paper\" d=\"M25 44h15l-4 17H26z\"/><path d=\"M32 54l5-16h6\"/><circle cx=\"25\" cy=\"43\" r=\"5\" fill=\"gold\"/>",
+"N-FR-06":"<path d=\"M12 27Q27 7 48 12m-6-5 7 5-8 6m10 50q21 9 35-13m-1 9 2-10-10 1\"/><rect x=\"63\" y=\"14\" width=\"26\" height=\"35\" rx=\"5\" fill=\"sky\"/><path fill=\"paper\" d=\"M68 19h16v22H68z\"/><path d=\"M75 45h2m-4-20v9h8l-4-4v-5z\"/><path fill=\"pink\" d=\"M16 25h26v16l11 10q11 0 11 12v4H15l3-16Z\"/><path fill=\"gold\" d=\"M14 62h51v7H14zm0-40h30v8H14z\"/><path d=\"M35 36h9m-9 6h10m-5 6 9-3m-4 9 9-4M22 69v4m9-4v4m9-4v4m9-4v4m9-4v4\"/>",
+"N-AU-01":"<g transform=\"rotate(-12 35 43)\"><rect x=\"9\" y=\"25\" width=\"54\" height=\"36\" rx=\"5\" fill=\"mint\"/><path fill=\"paper\" d=\"M10 39h52v8H10zm16-14h8v36h-8z\"/><path fill=\"pink\" d=\"M30 42c-21-17-16 12 0 2 19 11 19-19 0-2Z\"/><path d=\"M30 44l-6 9m6-9 7 9\"/></g><path fill=\"gold\" d=\"M49 44h35L65 79z\"/><path d=\"M55 53l15 13m-5-15 10 8m-1-7L61 65m2-13-5 7\"/><circle cx=\"67\" cy=\"25\" r=\"14\" fill=\"paper\"/><path fill=\"pink\" d=\"M47 43q1-15 19-15t20 15q-1 9-10 4-7 7-13 0-11 8-16-4Z\"/><path d=\"M59 39l3-2m8 4 3 2m1-9 3 1M61 22l3-2\"/>",
+"N-HK-01":"<g transform=\"rotate(-6 50 44)\"><path fill=\"mint\" d=\"M27 16h46l-3 11 8 41-4 5H26l-4-5 8-41Z\"/><path d=\"M30 24h40m-39 4h38M28 67h44\"/><path fill=\"paper\" d=\"M45 59q-16-8-11-16 0-5 6-5 2-7 10-4 8-3 10 4 8 0 7 8 1 6-12 13Z\"/><path d=\"M50 54V39m-4 15-6-11m14 11 6-11\"/></g>",
+"N-HK-02":"<g transform=\"rotate(-10 50 44)\"><path fill=\"pink\" d=\"M17 22h66v13a9 9 0 0 0 0 18v13H17V53a9 9 0 0 0 0-18Z\"/><path d=\"M64 23v6m0 6v6m0 6v6m0 6v6M72 32v24\"/><path fill=\"paper\" d=\"M36 48V34l17-4v20q0 6-7 6-8-1-4-7 2-3 7-2v-9l-9 2v12q-2 7-9 5-6-3-1-8Z\"/></g>",
+"N-HK-03":"<rect fill=\"gold\" x=\"18\" y=\"20\" width=\"42\" height=\"49\" rx=\"9\"/><rect fill=\"paper\" x=\"20\" y=\"15\" width=\"38\" height=\"10\" rx=\"3\"/><path d=\"M27 18v4m8-4v4m8-4v4m8-4v4\"/><circle fill=\"paper\" cx=\"39\" cy=\"46\" r=\"13\"/><path d=\"M35 43q8-7 12 2t-11 7q-8-8-1-9Zm3-1q-1-7 5-6\"/><path fill=\"mint\" d=\"M53 70l-4-20 13-14 20 20-14 14Z\"/><circle fill=\"paper\" cx=\"60\" cy=\"49\" r=\"3\"/><path d=\"M62 60l9-9\"/>",
+"N-HK-04":"<path fill=\"paper\" d=\"M25 45V30h11V19h28l8 11h5v15Z\"/><path d=\"M28 30h44M44 19v11m11-11v11M34 37h3m8 0h3m8 0h3m8 0h3\"/><path fill=\"sky\" d=\"M13 45h74L71 62H25Z\"/><path d=\"M27 52h39M17 68q8 7 16 0t16 0 16 0 16 0\"/><path fill=\"pink\" d=\"M14 45v-6h10v6Z\"/>",
+"N-HK-05":"<path fill=\"paper\" d=\"M17 17h66v50H17Z\"/><path fill=\"pink\" d=\"M17 17h30q-2 20-19 26 8 8 7 24H17Zm66 0H53q2 20 19 26-8 8-7 24h18Z\"/><path d=\"M17 43h11m44 0h11M32 23q-3 9-9 13m45-13q3 9 9 13\"/><path fill=\"gold\" d=\"M14 60q36 9 72 0v10q-36 9-72 0Z\"/><path d=\"M27 63v8m15-6v9m16-9v9m15-11v8\"/>",
+"N-HK-06":"<path fill=\"sky\" d=\"M26 49a13 13 0 0 1-1-26 17 17 0 0 1 32 2 12 12 0 0 1 5 24Z\"/><path d=\"M24 56l-6 11m19-11-6 11m17-11-6 11M23 33q2-5 8-4\"/><circle fill=\"gold\" cx=\"66\" cy=\"55\" r=\"17\"/><path d=\"M60 62a9 9 0 1 0-2-12m0-7v8h8\"/>",
+"N-HK-07":"<path fill=\"mint\" d=\"M22 31h47q11 17 0 29-8 10-25 10T19 58q-3-10 3-27Z\"/><path fill=\"paper\" d=\"M23 31q19-20 44 0Z\"/><circle cx=\"44\" cy=\"18\" r=\"5\" fill=\"gold\"/><path fill=\"mint\" d=\"M70 38q8-4 14-13l5 3q-5 22-15 26Z\"/><path d=\"M21 36Q6 27 11 47q2 8 8 9\"/><path fill=\"paper\" d=\"M37 57q-2-16 18-16 1 17-18 16Z\"/><path d=\"M34 60l13-12\"/>",
+"N-HK-08":"<rect fill=\"sky\" x=\"20\" y=\"14\" width=\"60\" height=\"59\" rx=\"4\"/><path fill=\"paper\" d=\"M28 31h44v42H28Z\"/><path d=\"M50 31v42M37 25l5-5 5 5m6-5 5 5 5-5M39 45v10m22-10v10\"/><rect fill=\"gold\" x=\"74\" y=\"41\" width=\"11\" height=\"17\" rx=\"2\"/><path d=\"M79 46v1m0 5v1\"/>",
+"N-HK-09":"<path fill=\"gold\" d=\"M27 72V27l7-13 6 13v45ZM15 27h69v8H15Z\"/><path d=\"M34 14l40 13M27 35l13 12-13 12 13 12M20 72h27M66 35v13\"/><path fill=\"paper\" d=\"M15 35h12v11H15Z\"/><path fill=\"mint\" d=\"M50 55h32v16H50Z\"/><path d=\"M50 55l16-7 16 7m-23 5v6m7-6v6m7-6v6\"/>",
+"N-IN-01":"<rect x=\"28\" y=\"23\" width=\"44\" height=\"49\" rx=\"7\" fill=\"mint\"/><path d=\"M29 32Q49 36 71 32M29 65Q49 69 71 65\"/><rect x=\"25\" y=\"17\" width=\"50\" height=\"10\" rx=\"4\" fill=\"gold\"/><path fill=\"paper\" d=\"M41 57Q36 40 61 40Q62 60 41 57Z\"/><path d=\"M38 60 53 47M39 21H60\"/>",
+"N-IN-02":"<g transform=\"rotate(35 73 36)\"><rect x=\"70\" y=\"29\" width=\"6\" height=\"23\" rx=\"2\" fill=\"paper\"/><path fill=\"gold\" d=\"M70 33Q59 21 73 16Q86 20 76 33Z\"/></g><path fill=\"mint\" d=\"M15 46Q50 39 85 46Q80 62 64 65V70H36V65Q22 62 15 46Z\"/><path d=\"M15 46Q50 53 85 46M34 36Q25 29 35 23M47 35C37 27 59 25 49 14M60 37Q53 30 62 23\"/>",
+"N-IN-03":"<circle cx=\"26\" cy=\"62\" r=\"8\" fill=\"ink\"/><circle cx=\"26\" cy=\"62\" r=\"4.64\" fill=\"paper\"/><circle cx=\"74\" cy=\"62\" r=\"8\" fill=\"ink\"/><circle cx=\"74\" cy=\"62\" r=\"4.64\" fill=\"paper\"/><path fill=\"mint\" d=\"M18 56V31Q18 20 29 20H58L66 25 74 48H80Q83 50 83 56H66L60 62H36Q33 50 18 56Z\"/><path fill=\"gold\" d=\"M16 32V29Q16 18 29 18H57Q66 18 67 26V32Z\"/><path fill=\"paper\" d=\"M23 35H47V53H23ZM53 35H65L70 47H53Z\"/><path d=\"M35 35V53M55 52h4M13 46h4M15 41h2\"/>",
+"N-IN-04":"<g transform=\"rotate(-8 50 43)\"><rect x=\"26\" y=\"15\" width=\"48\" height=\"56\" rx=\"2\" fill=\"paper\"/><rect x=\"31\" y=\"22\" width=\"38\" height=\"31\" rx=\"2\" fill=\"pink\"/><circle cx=\"50\" cy=\"34\" r=\"7\" fill=\"paper\"/><path fill=\"mint\" d=\"M37 53Q48 32 63 53Z\"/><path d=\"M32 60H64M32 65H54\"/><rect x=\"40\" y=\"11\" width=\"20\" height=\"7\" rx=\"1\" fill=\"gold\"/></g>",
+"N-IN-05":"<rect x=\"15\" y=\"23\" width=\"69\" height=\"42\" rx=\"6\" fill=\"gold\"/><rect x=\"20\" y=\"29\" width=\"59\" height=\"18\" rx=\"2\" fill=\"sky\"/><path d=\"M35 29V47M50 29V47M66 29V61H78V47M59 54h-4M20 53h6\"/><circle cx=\"29\" cy=\"63\" r=\"8\" fill=\"ink\"/><circle cx=\"29\" cy=\"63\" r=\"4.64\" fill=\"paper\"/><circle cx=\"55\" cy=\"63\" r=\"8\" fill=\"ink\"/><circle cx=\"55\" cy=\"63\" r=\"4.64\" fill=\"paper\"/><circle cx=\"74\" cy=\"25\" r=\"12\" fill=\"paper\"/><path d=\"M74 17V25L69 30\"/>",
+"N-IN-06":"<path fill=\"mint\" d=\"M17 37 37 15 56 36 69 21 84 38Z\"/><path fill=\"paper\" d=\"M65 45Q83 39 79 52Q76 60 62 59Z\"/><path fill=\"gold\" d=\"M22 40H69Q69 66 45 68Q23 65 22 40Z\"/><path fill=\"mint\" d=\"M26 48Q40 54 66 48M18 69H75M53 16Q65 9 60 21Q50 27 53 16Z\"/>",
+"N-IN-07":"<g transform=\"rotate(-10 50 44)\"><rect x=\"18\" y=\"20\" width=\"56\" height=\"37\" rx=\"4\" fill=\"mint\"/><path fill=\"paper\" d=\"M25 32Q31 32 31 26H61Q61 32 67 32V45Q61 45 61 51H31Q31 45 25 45Z\"/><circle cx=\"46\" cy=\"38\" r=\"8\" fill=\"gold\"/></g><g transform=\"rotate(8 55 54)\"><path fill=\"pink\" d=\"M27 44H81V51Q73 55 81 59V67H27V59Q35 55 27 51Z\"/><path d=\"M64 44V49M64 53V57M64 62V67M38 52H54M38 58H49\"/></g>",
+"N-IN-08":"<rect x=\"20\" y=\"18\" width=\"51\" height=\"52\" rx=\"3\" fill=\"paper\"/><rect x=\"31\" y=\"48\" width=\"6\" height=\"13\" rx=\"1\" fill=\"mint\"/><rect x=\"42\" y=\"39\" width=\"6\" height=\"22\" rx=\"1\" fill=\"gold\"/><rect x=\"53\" y=\"31\" width=\"6\" height=\"30\" rx=\"1\" fill=\"pink\"/><path d=\"M27 61H64M27 27H40\"/><circle cx=\"69\" cy=\"29\" r=\"15\" fill=\"mint\"/><path d=\"M61 30 67 36 77 23\"/>",
+"N-PH-01":"<path fill=\"paper\" d=\"M18 35l7-15h48l9 15v29l-8 7H24l-6-7z\"/><path fill=\"gold\" d=\"M22 43a15 15 0 0 1 29-6 14 14 0 0 1 28 6v8H22z\"/><path d=\"M30 34l5-3m27 0 5 3\"/><path fill=\"pink\" d=\"M18 44h64l-7 25H25z\"/><path fill=\"paper\" d=\"M41 44h18l-1 25H42z\"/><path d=\"M18 53h23m18 0h20\"/>",
+"N-PH-02":"<path fill=\"gold\" d=\"M25 37q-14-7-4-16 5-4 11 0 5-15 19-5 12-9 17 5 15-4 12 12l-6 9z\"/><path d=\"M32 30q4-9 11-3m9-3q9-3 10 4\"/><path fill=\"paper\" d=\"M20 34h59l-9 39H29z\"/><path fill=\"pink\" d=\"M29 34h10l4 39H35zm21 0h10l-3 39h-8z\"/><g transform=\"rotate(-12 71 57)\"><rect x=\"55\" y=\"46\" width=\"31\" height=\"21\" rx=\"3\" fill=\"gold\"/><path d=\"M56 53h29m-23 7h8\"/></g>",
+"N-PH-03":"<g transform=\"rotate(7 50 44)\"><path fill=\"mint\" d=\"M51 35l8-22h8l-8 23z\"/><path fill=\"paper\" d=\"M25 30h50L66 73H34z\"/><path fill=\"gold\" d=\"M27 40q11-5 23 0t23 0l-7 33H34z\"/><rect fill=\"mint\" x=\"21\" y=\"26\" width=\"58\" height=\"8\" rx=\"4\"/><g fill=\"ink\"><circle cx=\"42\" cy=\"64\" r=\"3\"/><circle cx=\"52\" cy=\"65\" r=\"3\"/><circle cx=\"61\" cy=\"61\" r=\"3\"/><circle cx=\"48\" cy=\"55\" r=\"3\"/></g><path d=\"M35 45l2 7\"/></g>",
+"N-PH-04":"<path fill=\"paper\" d=\"M17 22q-2-8 6-9h9q5 0 6 7l6 26h24q12 0 12 10v4H27z\"/><path fill=\"sky\" d=\"M17 22q-2-8 6-9h9q5 0 6 7l2 9H19zM23 47h46q11 0 11 10v3H27z\"/><path d=\"M36 60v12h-6m37-12v12h6M35 48v-9h24m-4 0v8\"/><path d=\"M59 31V18l16-4v13\"/><ellipse cx=\"55\" cy=\"31\" rx=\"4\" ry=\"3\" fill=\"gold\"/><ellipse cx=\"71\" cy=\"27\" rx=\"4\" ry=\"3\" fill=\"gold\"/>",
+"N-PH-05":"<rect fill=\"mint\" x=\"18\" y=\"23\" width=\"58\" height=\"43\" rx=\"7\"/><path fill=\"paper\" d=\"M28 23l4-8h18l5 8z\"/><circle fill=\"paper\" cx=\"41\" cy=\"44\" r=\"15\"/><circle fill=\"sky\" cx=\"41\" cy=\"44\" r=\"9\"/><path d=\"M37 43l3-3m21-10h7\"/><g transform=\"rotate(9 70 56)\"><path fill=\"paper\" d=\"M59 36h23v37H59z\"/><path fill=\"sky\" d=\"M63 40h15v12H63zm0 15h15v12H63z\"/><path d=\"M64 50l5-6 7 7m-12 13 7-5 6 6\"/></g>",
+"N-PH-06":"<rect x=\"44\" y=\"13\" width=\"36\" height=\"61\" rx=\"6\" fill=\"sky\"/><path fill=\"paper\" d=\"M49 23h26v40H49z\"/><path d=\"M58 18h8m-6 51h4M55 29h6v6h-6zm10 0h5v6h-5zm0 11h5v6h-5z\"/><g transform=\"rotate(-11 38 52)\"><rect x=\"15\" y=\"38\" width=\"45\" height=\"29\" rx=\"4\" fill=\"gold\"/><path d=\"M22 46v13m6-13v13m4-13v13m8-13v13m7-13v13m5-13v13\"/></g>",
+"N-PH-07":"<path fill=\"gold\" d=\"M48 24C33 15 20 26 18 45 17 64 6 67 27 70c24 4 45-28 21-46z\"/><path fill=\"mint\" d=\"M46 24Q58 6 79 18 64 31 46 24z\"/><path d=\"M45 25l-5-11M26 47q1-11 8-15\"/><circle fill=\"paper\" cx=\"66\" cy=\"53\" r=\"19\"/><path d=\"M66 39v3m14 11h-3m-11 14v-3m-14-11h3m11-8v8l-6-10\"/>",
+"N-PH-08":"<path fill=\"paper\" d=\"M25 52V25h43l7 26z\"/><path fill=\"pink\" d=\"M31 25V14h11v11zm18 0V14h11v11z\"/><path fill=\"sky\" d=\"M13 49h73L74 68H25z\"/><path d=\"M32 32h7v8h-7zm14 0h7v8h-7zm14 0h7v8h-7zM25 57h36M18 70q8 7 16 0 8 7 16 0 8 7 16 0 8 7 16 0\"/><circle cx=\"70\" cy=\"51\" r=\"11\" fill=\"paper\"/><circle cx=\"70\" cy=\"51\" r=\"5\"/>",
+"N-SG-01":"<path d=\"M32 29q5-4 1-8t0-7m13 15q5-4 1-8t0-7m13 15q5-4 1-8t0-7\"/><ellipse cx=\"49\" cy=\"65\" rx=\"35\" ry=\"7\" fill=\"mint\"/><path fill=\"paper\" d=\"M61 40q25-8 22 6-1 10-21 11v-6q18-1 14-6l-15 1Z\"/><path fill=\"gold\" d=\"M21 35h47q0 30-23 30T21 35Z\"/><ellipse cx=\"44.5\" cy=\"35\" rx=\"23.5\" ry=\"5\" fill=\"paper\"/><path d=\"M29 45q2 8 8 11\"/>",
+"N-SG-02":"<g transform=\"rotate(-9 50 44)\"><path fill=\"paper\" d=\"M24 15h52v58H24Z\"/><path fill=\"mint\" d=\"M30 21h40v39H30Z\"/><path d=\"M50 40v19q2-11 13-11-3 9-13 9\"/><path fill=\"pink\" d=\"M45 34q-5-13 5-11 8 0 5 11 12-9 11 1t-11 6q7 11-4 10-10 0-6-10-13 4-11-6 2-8 11-1Z\"/><circle cx=\"50\" cy=\"37\" r=\"4\" fill=\"paper\"/></g>",
+"N-SG-03":"<path fill=\"pink\" d=\"M16 43q3 24 25 27h18q22-3 25-27Z\"/><ellipse cx=\"50\" cy=\"43\" rx=\"34\" ry=\"10\" fill=\"gold\"/><path fill=\"paper\" d=\"M31 43a10 9 0 1 1 20 0q-9 4-20 0Z\"/><path d=\"M61 44 77 14m-9 31 17-27M54 42q1-8 7-3M26 57q22 9 48 0M41 70v4h18v-4\"/><circle cx=\"41\" cy=\"40\" r=\"4\" fill=\"gold\"/>",
+"N-SG-04":"<path d=\"M34 35a17 17 0 1 1 33 0\" fill=\"gold\"/><path fill=\"paper\" d=\"M23 53V38h46l7 15Z\"/><path fill=\"mint\" d=\"M16 38q2-8 10-8h39l11 8Zm-2 14h72L73 68H26Z\"/><path d=\"M31 38v13m12-13v13m12-13v13m11-13v13M20 59h60m-54 9h47\"/>",
+"N-SG-05":"<path fill=\"paper\" d=\"M20 16h42v55l-7-5-7 5-7-5-7 5-7-5-7 5Z\"/><path d=\"M28 25h26m-26 8h12m7 0h7m-26 8h9m10 0h7m-26 9h14\"/><circle cx=\"65\" cy=\"54\" r=\"19\" fill=\"gold\"/><path d=\"M55 52a10 10 0 1 1 4 11m-5-18 1 8 8-2\"/>",
+"N-SG-06":"<path fill=\"mint\" d=\"M17 17h66v50H17Z\"/><path fill=\"paper\" d=\"M26 24h48v36H26Z\"/><path d=\"M21 27v6m0 7v6m0 7v6m58-32v6m0 7v6m0 7v6\"/><rect x=\"44\" y=\"29\" width=\"12\" height=\"19\" rx=\"6\" fill=\"pink\"/><path d=\"M38 40a12 12 0 0 0 24 0M50 52v7m-7 0h14\"/>",
+"N-SG-07":"<path fill=\"gold\" d=\"M15 36Q22 14 50 14t35 22Z\"/><path fill=\"paper\" d=\"M20 36h60v35H20Z\"/><path d=\"M50 14Q37 16 31 36m19-22q13 2 19 22M50 14v22M29 36v35m10-35v35m22-35v35m10-35v35\"/><path fill=\"mint\" d=\"M42 71V53a8 8 0 0 1 16 0v18Z\"/><path d=\"M47 59h3\"/>",
+"N-ZA-01":"<path d=\"M37 49 26 73m36-24 12 24M32 62h36M28 38h-9m53 0h9\"/><circle cx=\"72\" cy=\"72\" r=\"5\" fill=\"sky\"/><path fill=\"pink\" d=\"M24 37h52q-3 21-26 21T24 37Z\"/><path fill=\"paper\" d=\"M24 37q26-12 52 0-26 11-52 0Z\"/><path d=\"m35 34 9 7m3-9 10 9m2-8 7 6M36 26c-7-6 6-8 1-14m14 13c-7-6 6-8 1-16m13 17c-7-6 6-8 1-14\"/>",
+"N-ZA-02":"<g transform=\"rotate(-12 38 44)\"><rect x=\"10\" y=\"19\" width=\"58\" height=\"38\" rx=\"5\" fill=\"mint\"/><path d=\"M11 30h55M26 20v36\"/><path d=\"M26 29C9 23 23 13 26 29c4-16 19-6 0 0Z\" fill=\"gold\"/></g><path d=\"M50 49q-9-7 2-11-3-7 7-9 7-1 7-9 16 6 12 17 12 4 6 12Z\" fill=\"paper\"/><path d=\"m47 49 6 24h25l6-24Z\" fill=\"pink\"/><path d=\"M46 49h39M53 38q15 1 23-6m-19 8 2 3m9-4 3 1m5 3 1-2M59 56l2 9m10-9-1 9\"/>",
+"N-ZA-03":"<g transform=\"rotate(12 50 44)\"><rect x=\"29\" y=\"21\" width=\"44\" height=\"55\" rx=\"7\" fill=\"sky\"/><path d=\"M34 25h34\"/><path fill=\"paper\" d=\"M38 25V9l6 4 6-4 6 4 7-4v16Z\"/><rect x=\"36\" y=\"32\" width=\"30\" height=\"13\" rx=\"2\" fill=\"paper\"/><path d=\"M40 53h3m6 0h3m6 0h3m-21 7h3m6 0h3m6 0h3m-21 7h3m6 0h3\"/><rect x=\"57\" y=\"64\" width=\"8\" height=\"5\" rx=\"2\" fill=\"mint\"/></g><path d=\"M77 23q8 5 6 13m-3-20q13 8 10 21\"/>",
+"N-ZA-04":"<g transform=\"rotate(38 49 44)\"><rect x=\"45\" y=\"5\" width=\"8\" height=\"29\" rx=\"3\" fill=\"mint\"/><path d=\"M46 13h6m-6 5h6m-6 5h6\"/><path d=\"m45 29-8 7v39q12 5 24 0V36l-8-7Z\" fill=\"gold\"/><path d=\"M38 39h22M45 47q-8 16 1 10t-2 7l11-6m-3 10 5-2\"/></g><circle cx=\"69\" cy=\"62\" r=\"12\" fill=\"pink\"/><path d=\"M59 56q12-1 14 17M64 52q11 2 14 17\"/>",
+"N-ZA-05":"<g transform=\"rotate(-9 42 44)\"><rect x=\"21\" y=\"10\" width=\"39\" height=\"66\" rx=\"7\" fill=\"mint\"/><path d=\"M34 17h13M36 69h9\"/><path fill=\"paper\" d=\"M22 55q8 1 14-9t22-2q-13 2-5 12l6 2v4H22Z\"/></g><path d=\"M46 21q0-5 5-5h31q5 0 5 5v17q0 5-5 5H67l-11 9v-9h-5q-5 0-5-5Z\" fill=\"gold\"/><path d=\"M54 25h24M54 33h14\"/>",
+"N-NZ-01":"<circle cx=\"27\" cy=\"61\" r=\"12\" fill=\"sky\"/><circle cx=\"72\" cy=\"55\" r=\"20\" fill=\"paper\"/><circle cx=\"72\" cy=\"55\" r=\"13\" fill=\"mint\"/><path d=\"m27 61 12-22 20-7 13 23-7 5h-6M60 34l-5-14H45M39 40l-5-8m-13 29h12\"/><rect x=\"23\" y=\"27\" width=\"23\" height=\"7\" rx=\"3\" fill=\"pink\"/><path d=\"M27 59q21 0 33-25\" stroke-width=\"5\"/><path fill=\"gold\" d=\"M54 19q-18-11-7-12 6-1 7 12 6-17 12-10t-12 10Z\"/>",
+"N-NZ-02":"<path d=\"M14 42 20 19q1-5 8-5h44q7 0 8 5l6 23Z\" fill=\"mint\"/><path d=\"M28 25h44\"/><path fill=\"paper\" d=\"M17 49c0-10 6-20 11-20s11 10 11 20a11 11 0 0 1-22 0Zm22-1c0-12 7-22 12-22s11 10 11 22a11 11 0 0 1-23 0Zm23 1c0-10 6-20 11-20s11 10 11 20a11 11 0 0 1-22 0Z\"/><path d=\"M12 48h76l-6 21H64l-3-9-3 9H41l-3-9-3 9H18Z\" fill=\"gold\"/><path d=\"M16 54h68M24 40l2-4m21 1 2-4m20 7 2-4\"/>",
+"N-NZ-03":"<g transform=\"rotate(-11 46 46)\"><path fill=\"sky\" d=\"M12 32h69v11a8 8 0 0 0 0 16v11H12V59a8 8 0 0 0 0-16Z\"/><path d=\"M29 32v5m0 7v5m0 7v5m0 5v4M20 41v17\"/><circle cx=\"54\" cy=\"51\" r=\"14\" fill=\"ink\"/><circle cx=\"54\" cy=\"51\" r=\"6\" fill=\"pink\"/><path d=\"M54 51h.3\" stroke-width=\"4\"/></g><path fill=\"gold\" d=\"M68 26V12l18-4v18q0 6-6 6-6 0-4-5 1-3 6-3v-9l-10 2v11q0 6-6 6-6 0-4-5 1-3 6-3Z\"/>",
+"N-NZ-04":"<g transform=\"rotate(38 50 44)\"><path d=\"M50 4Q20 43 50 84 80 43 50 4Z\" fill=\"gold\"/><ellipse cx=\"50\" cy=\"44\" rx=\"9\" ry=\"16\" fill=\"ink\"/><path d=\"M42 48q8-5 16 0l-2 8H44Z\" fill=\"mint\"/><path d=\"m44 21 12 5m-12 0 12-5m-12 42 12 4m-12 0 12-4M14 42h72\"/><path fill=\"pink\" d=\"M11 35h9l9 7-9 7h-9q-6-7 0-14Zm78 0h-9l-9 7 9 7h9q6-7 0-14Z\"/></g>"
+});
+
+
+// A consistent 3:2 frame. Symbols keep their proportions at small display sizes.
+function countryFlag(zone) {
+  const white = '#fff', navy = '#012169', red = '#c8102e', gold = '#fc0';
+  const repeat = (n, draw) => Array.from({length:n}, (_, i) => draw(i)).join('');
+  const rect = (fill, x=0, y=0, w=90, h=60) =>
+    '<rect fill="'+fill+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>';
+  const path = (fill, d) => '<path fill="'+fill+'" d="'+d+'"/>';
+  const disc = (fill,x,y,r) => '<circle fill="'+fill+'" cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+  const rotate = (a,x,y,body) => '<g transform="rotate('+a+' '+x+' '+y+')">'+body+'</g>';
+  const star = (x,y,r,color=white,points=5) => path(color,repeat(2*points,i => {
+    const a = i*Math.PI/points, t = i%2 ? r*(points===7 ? 4/9 : .382) : r;
+    return (i?'L':'M')+ +(x+t*Math.sin(a)).toFixed(2)+' '+ +(y-t*Math.cos(a)).toFixed(2);
+  })+'Z');
+  const union = () => rect(navy)+
+    path(white,'M0 0H10.82L90 52.79V60H79.18L0 7.21ZM90 0H79.18L0 52.79V60H10.82L90 7.21Z')+
+    path(red,'M0 0L45 30V34.81L0 4.81ZM90 60L45 30V25.19L90 55.19ZM90 0L45 30V25.19L82.79 0ZM0 60L45 30V34.81L7.21 60Z')+
+    rect(white,35,0,20,60)+rect(white,0,20,90,20)+rect(red,39,0,12,60)+rect(red,0,24,90,12);
+  let flag;
+  switch(zone) {
+    case 'UK': flag=union(); break;
+    case 'US':
+      flag=rect(white)+repeat(7,i=>rect('#b31942',0,i*120/13,90,60/13))+
+        rect('#0a3161',0,0,39,420/13)+repeat(9,i=>repeat(6-i%2,j=>
+          star(3.25*(1+i%2+2*j),42*(i+1)/13,1.73)));
+      break;
+    case 'CA':
+      flag=rect('#d80621')+rect(white,20,0,50,60)+
+        path('#d80621','M45 6L49 15L54 12L52 25L58 19L59 23L67 21L65 29L68 30L56 40L58 45L46 43L46.5 54H43.5L44 43L32 45L34 40L22 30L25 29L23 21L31 23L32 19L38 25L36 12L41 15Z');
+      break;
+    case 'EU':
+      flag=rect('#039')+repeat(12,i=>star(45+20*Math.sin(i*Math.PI/6),30-20*Math.cos(i*Math.PI/6),3.8,gold));
+      break;
+    case 'FR':
+      flag=rect(white)+rect('#002654',0,0,30,60)+rect('#ed2939',60,0,30,60);
+      break;
+    case 'ZA':
+      flag=rect(white)+path('#e03c31','M18.03 0H90V20H48.03Z')+path('#001489','M18.03 60H90V40H48.03Z')+
+        path('#007749','M0 0H10.82L46.82 24H90V36H46.82L10.82 60H0Z')+
+        path('#ffb81c','M0 7.21L34.18 30L0 52.79Z')+path('#000','M0 12.02L26.97 30L0 47.98Z');
+      break;
+    case 'IN':
+      flag=rect(white)+rect('#ff9933',0,0,90,20)+rect('#138808',0,40,90,20)+
+        disc('#000080',45,30,9.2)+disc(white,45,30,8)+disc('#000080',45,30,1.7)+
+        repeat(24,i=>rotate(i*15,45,30,path('#000080','M44.75 30L44.5 26L45 21L45.5 26L45.25 30Z')));
+      break;
+    case 'SG':
+      flag=rect(white)+rect('#ef3340',0,0,90,30)+disc(white,19,15,11.6)+disc('#ef3340',24,15,10.6)+
+        repeat(5,i=>star(25+6.5*Math.sin(i*2*Math.PI/5),15-6.5*Math.cos(i*2*Math.PI/5),2.75));
+      break;
+    case 'HK':
+      flag=rect('#de2910')+repeat(5,i=>rotate(i*72,45,30,
+        path(white,'M45 30C33 23 37 9 50 10C46 12 52 19 46 22Q41 24 45 30Z')+
+        path('#de2910','M45 30Q38 24 43 19Q39.5 24 45 30Z')+star(43.7,16.4,2.7,'#de2910')));
+      break;
+    case 'PH':
+      flag=rect('#0038a8')+rect('#ce1126',0,30,90,30)+path(white,'M0 0L39 30L0 60Z')+
+        disc('#fcd116',13,30,5.7)+repeat(8,i=>rotate(45*i,13,30,
+          path('#fcd116','M12 25L11 20L13 18L15 20L14 25Z')))+
+        star(5,10,3.5,'#fcd116')+star(5,50,3.5,'#fcd116')+star(30,30,3.5,'#fcd116');
+      break;
+    case 'AU': case 'NZ':
+      flag=rect(navy)+'<g transform="scale(.5)">'+union()+'</g>';
+      if(zone==='AU') {
+        flag+=star(22.5,45,9,white,7)+star(67.5,10,4.6,white,7)+star(56.25,26.25,4.6,white,7)+
+          star(77.5,21,4.6,white,7)+star(67.5,50,4.6,white,7)+star(72,33.75,2.8);
+      } else {
+        for(const [x,y,r] of [[67.5,12,5.5],[55.5,26,5.5],[79,21,4.9],[67.5,48,6.2]]) {
+          flag+=star(x,y,r)+star(x,y,r*.7,red);
+        }
+      }
+      break;
+    default: return '';
+  }
+  return '<svg class="country-flag" aria-hidden="true" viewBox="0 0 90 60" width="24" height="16" stroke="none">'+flag+'</svg>';
+}
