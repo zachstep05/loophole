@@ -888,8 +888,7 @@ dialog.pf-sheet{overflow-y:auto;overflow-x:hidden}
 .level-ticks button[aria-pressed=true]{font-weight:800}
 .illustrated-title{align-items:center}
 .brief-art{margin:0;isolation:isolate;overflow:hidden;position:relative;border-radius:13px;background:#eee0c8;flex:none;width:clamp(128px,18vw,190px);aspect-ratio:1.36}
-.brief-art a,.brief-art img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
-.brief-art a:focus-visible{outline-offset:-5px}
+.brief-art img{position:absolute;pointer-events:none;user-select:none;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 .brief-art img{filter:saturate(.86) sepia(.12) contrast(.95) brightness(1.04)}
 /* Warm highlights, lifted shadows, and a single static grain tile. */
 .brief-art::before,.brief-art::after{position:absolute;inset:0;content:"";pointer-events:none;z-index:1}

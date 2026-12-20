@@ -355,7 +355,7 @@ function caseCard(t,index){
  return '<article class="case-card" aria-labelledby="'+heading+'">'+briefArt(t,true,index)+
   '<div class="case-copy"><h3 id="'+heading+'">'+esc(t.title)+'</h3>'+
   '<p>'+esc(featuredCases[t.id][0])+'</p><div class="case-actions">'+
-  btn('Play solo','playSolo','small','',route)+
+  btn('Play solo','playSolo','small quiet','',route)+
   btn('Play with friends','playFriends','small quiet','',route)+
   '</div></div></article>';
 }

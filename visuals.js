@@ -173,12 +173,12 @@ const photoFocus={'C-N-FR-02':88,'C-N-PH-01':89,'C-L07-15':25,'C-L05-16':64,'C-N
 function briefArt(t,large=false,index=0){
  const shot=shots[photoIndex[t.id]];
  if(!shot)return '';
- const [path,source,person]=shot,credit='Photo by '+person+' on Unsplash';
+ const [path,,person]=shot,credit='Photo by '+person+' on Unsplash';
  const url='https://images.unsplash.com/'+path+'?auto=format&amp;fit=crop&amp;w='+(large?'780':'400')+'&amp;q=82';
  const focus=photoFocus[t.id]||50;
  const loading=large&&index>2?' loading="lazy"':index===0?' fetchpriority="high"':'';
- return '<figure class="brief-art'+(large?' cover-photo':'')+'"><a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer" aria-label="'+esc(credit)+'" title="'+esc(credit)+'">'+
-   '<img src="'+url+'" style="object-position:50% '+focus+'%" alt="" decoding="async"'+loading+' referrerpolicy="no-referrer"></a></figure>';
+ return '<figure class="brief-art'+(large?' cover-photo':'')+'" aria-label="'+esc(credit)+'">'+
+   '<img src="'+url+'" style="object-position:50% '+focus+'%" alt="" draggable="false" decoding="async"'+loading+' referrerpolicy="no-referrer"></figure>';
 }
 
 
