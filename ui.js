@@ -608,7 +608,7 @@ function rolesStage(){
  const teamsBlock=bot?soloTeams():'<div class="teams" role="group" aria-label="Choose a side">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'';
  return '<section class="panel setup role-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content"><h2>'+(bot?'Choose your role':'Choose your side')+'</h2>'+
- briefIntro(state.topic)+teamsBlock+
+ teamsBlock+
  '<p class="win-condition">First to five points wins.</p>'+
  '<div class="startblock">'+clockControl+'</div></div></section>'+setupFooter(start);
 }
