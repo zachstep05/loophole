@@ -356,7 +356,7 @@ function caseCard(t,index){
   '<div class="case-copy"><h3 id="'+heading+'">'+esc(t.title)+'</h3>'+
   '<p>'+esc(featuredCases[t.id][0])+'</p><div class="case-actions">'+
   btn('Play solo','playSolo','small quiet','',route)+
-  btn('Play with friends','playFriends','small quiet','',route)+
+  btn('Play multiplayer','playFriends','small quiet','',route)+
   '</div></div></article>';
 }
 function feedPage(){
@@ -368,7 +368,8 @@ function feedPage(){
   '<section class="room-banner"><h2>Play with friends</h2><div>'+
   btn('Create room','create','','add')+btn(invited?'Join '+defaultRoom:'Join room','join','quiet')+
   '</div></section><section class="featured" aria-labelledby="featured-title"><h2 id="featured-title">Featured cases:</h2>'+
-  '<div class="case-grid">'+ids.map((id,i)=>caseCard(localById.get(id),i)).join('')+'</div></section></div>';
+  '<div class="case-grid">'+ids.map((id,i)=>caseCard(localById.get(id),i)).join('')+'</div></section>'+
+  '<div class="solo-custom">'+btn('Play solo from scratch','solo','quiet')+'</div></div>';
 }
 
 
@@ -495,10 +496,9 @@ function waitingRoom(){
   (isHost()?btn('Everyone’s here'+icon('arrow'),'readyRoom','','',activeCount<2?'disabled':''):'')+'</section>';
 }
 function placeMap(){
- const host=isHost(),choice=state.mapChoice??null,t=localById.get(state.featuredId);
- const pin=t?'<div class="case-tag">'+esc(t.title)+(host?hexagon('clearCase','x','Clear case and choose by difficulty'):'')+'</div>':'';
+ const host=isHost(),choice=state.mapChoice??null;
  const controls=host?'<div class="map-next"><small>Your choice sets which local rules apply.</small><button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>':'';
- return '<section class="atlas"><header>'+pin+'<h2>Where are we playing?</h2>'+
+ return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
   '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?countryFlag(choice)+esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
   '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
 }
@@ -552,7 +552,7 @@ function briefRule(t){
 }
 function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&!state.remainingCount&&!state.picked;
- const shuffle=host?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
+ const shuffle=host&&!fixedBrief(state)?'<button class="textbtn shuffle" data-act="'+(exhausted?'shufflePlayed':'random')+'">'+icon('shuffle')+'Shuffle</button>':'';
  const body=exhausted?'<div class="empty-level"><h2>All played!</h2><p>Try another difficulty or shuffle past briefs.</p></div>':
   '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<div><h2 aria-live="polite">'+esc(t.title)+'</h2>'+briefIntro(t)+'</div></div>'+positions(t)+briefRule(t)+'</article>';
  return '<section class="panel setup brief-stage"><div class="setup-paper" aria-hidden="true"></div><div class="setup-content">'+shuffle+body+'</div></section>'+
@@ -576,7 +576,7 @@ function lobby(){
  const step=state.setup||'map';
  if(step==='waiting')return waitingRoom();
  const stage=step==='map'?placeMap():step==='difficulty'?difficultyStage():step==='brief'?briefStage():rolesStage();
- const target={map:'home',difficulty:'map',brief:state.fromFeed&&Object.hasOwn(featuredCases,state.topic?.id)?'map':'difficulty',roles:'brief'}[step];
+ const target={map:'home',difficulty:'map',brief:fixedBrief(state)?'map':'difficulty',roles:'brief'}[step];
  const room=step==='map'&&isHost()&&!single&&state.waitForPlayers?'<button class="back" data-act="reopenRoom">Waiting room</button>':'';
  const nav=step!=='map'&&!isHost()?'':'<nav class="setup-nav" aria-label="Setup controls">'+backButton(target)+room+'</nav>';
  return '<div class="setup-stage at-'+step+'">'+nav+stage+'</div>';
@@ -1011,7 +1011,7 @@ function handle(action,b){
   case 'playSolo':case 'playFriends':
    if(!state&&Object.hasOwn(featuredCases,b.dataset.id))launch(false,action==='playSolo',b.dataset.id,b);
    break;
-  case 'clearCase':case 'readyRoom':case 'reopenRoom':act(action);break;
+  case 'readyRoom':case 'reopenRoom':act(action);break;
   case 'homeMap':
     if(!single&&isHost()&&state.players.length>1)confirmChoice('Close the room?','This ends the session for everyone.','quit','Close room');
     else quit();

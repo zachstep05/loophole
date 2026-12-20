@@ -34,6 +34,9 @@ function initialDifficulty(r){
 function isFeaturedCase(id){
   return localById.has(id)&&typeof featuredCases!=='undefined'&&Object.hasOwn(featuredCases,id);
 }
+function fixedBrief(r){
+  return r.fromFeed&&isFeaturedCase(r.topic?.id);
+}
 function openFeaturedMap(r,id){
   // Only the pin is provisional here. Attach the local rule once the host confirms it.
   Object.assign(r,{setup:'map',featuredId:id,fromFeed:true,zone:null,topic:null,difficulty:null,picked:false});
@@ -232,9 +235,6 @@ function dispatch(q){
           check(r.setup==='map','Return to the map to change location.');
           check(q.zone===null||locations.includes(q.zone),'Choose a location.');
           r.mapChoice=q.zone;r.version++;
-        }else if(a==='clearCase'){
-          check(r.setup==='map'&&r.fromFeed&&r.featuredId,'Choose a featured case on the map first.');
-          r.fromFeed=false;r.previews=[];r.version++;
         }else if(a==='nextRegion'){
           confirmRegion(r);r.version++;
         }else if(a==='difficulty'){
@@ -249,7 +249,7 @@ function dispatch(q){
           check(q.id===r.topic.id,'The case changed. Check the new brief and try again.');
           r.setup='roles';r.version++;
         }else if(a==='back'){
-          const pinned=r.fromFeed&&isFeaturedCase(r.topic?.id);
+          const pinned=fixedBrief(r);
           const before={roles:'brief',brief:pinned?'map':'difficulty',difficulty:'map'}[r.setup];
           check(before);
           if(before==='difficulty'){
@@ -263,11 +263,11 @@ function dispatch(q){
           }
           r.setup=before;r.version++;
         }else if(a==='random'){
-          check(r.setup==='brief','Return to the brief to change it.');
+          check(r.setup==='brief'&&!fixedBrief(r),'Choose a new game to change this case.');
           drawBrief(r,r.zone,q.subject,!q.subject,q.replay===true);r.version++;
         }else if(a==='time'){check([30,60,90,120,180,300].includes(q.seconds));r.seconds=q.seconds;r.version++}
         else if(a==='topic'){
-          check(r.setup==='brief','Return to the brief to change it.');
+          check(r.setup==='brief'&&!fixedBrief(r),'Choose a new game to change this case.');
           const chosen=localById.get(q.id);
           check(chosen&&chosen.zone===r.zone&&chosen.level===r.difficulty,'Choose a brief from the selected location.');
           r.topic=chosen;r.previews=[chosen.id];r.picked=true;r.fromFeed=false;r.version++;
