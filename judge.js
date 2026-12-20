@@ -17,14 +17,7 @@
   const unavailable = "The judge couldn’t run. Check your connection and try on a desktop browser.";
   const cancelled = "Appeal cancelled.";
   const queue = [], preloads = new Set();
-  let worker, active, timer, nativeCheck, ready = false, status = "";
-
-  function update(message) {
-    if (message === status) return;
-    status = message;
-    if (typeof CustomEvent === "function")
-      globalThis.dispatchEvent?.(new CustomEvent("loophole-judge", { detail: { message } }));
-  }
+  let worker, active, timer, nativeCheck, ready = false;
 
   // Share the asynchronous capability check. Once WASM starts, keep using that copy.
   async function nativeModel() {
@@ -36,14 +29,6 @@
     return nativeCheck;
   }
 
-  function constrainedNetwork() {
-    const link = globalThis.navigator?.connection;
-    return link && (link.saveData || link.metered || link.type === "cellular" ||
-      ["slow-2g", "2g", "3g"].includes(link.effectiveType) ||
-      (link.downlink > 0 && link.downlink < 1.5));
-  }
-
-  globalThis.judgeStatus = () => status;
   globalThis.cancelJudgePreload = () => {
     for (const ctrl of preloads) ctrl.abort();
   };
@@ -57,11 +42,7 @@
     try {
       const api = await nativeModel();
       if (ctrl.signal.aborted) return false;
-      if (api || ready) { update("AI ready"); return true; }
-      if (!worker && constrainedNetwork()) {
-        update("AI download deferred");
-        return false;
-      }
+      if (api || ready) return true;
       return await local(null, null, ctrl.signal);
     } catch { return false; }
     finally {
@@ -89,7 +70,6 @@
   async function builtIn(evidence, report, signal) {
     const api = await nativeModel();
     if (!api || signal?.aborted) return null;
-    update("AI ready");
     report("Reviewing the wording on this device…");
     const session = await api.create({
       initialPrompts: [{ role: "system", content: instruction }],
@@ -110,17 +90,8 @@
           processors = LogitsProcessorList;
           env.allowLocalModels = false;
           env.backends.onnx.wasm.numThreads = 1;
-          let last = -1;
           generator = await pipeline("text-generation", "onnx-community/Qwen2.5-0.5B-Instruct", {
-            device: "wasm", dtype: "q8",
-            progress_callback: ({ status, file, progress }) => {
-              if (status !== "progress" || !file?.endsWith(".onnx") || !Number.isFinite(progress)) return;
-              const pct = Math.floor(progress);
-              if (pct > last) {
-                last = pct;
-                postMessage({ progress: pct < 100 ? "Loading AI · " + pct + "%" : "Preparing AI…" });
-              }
-            }
+            device: "wasm", dtype: "q8"
           });
         }
 
@@ -211,17 +182,16 @@
         if (i >= 0) queue.splice(i, 1);
         job.report = null;
         job.finish(null, cancelled);
-        if (!queue.length && (!ready || active === job)) reset(true);
+        if (!queue.length && (!ready || active === job)) reset();
       }
       signal?.addEventListener("abort", abort, { once: true });
       queue.push(job);
       if (!worker) start();
-      else if (!ready) report?.(status);
-      else pump();
+      else if (ready) pump();
     });
   }
 
-  function reset(aborted = false) {
+  function reset() {
     clearTimeout(timer);
     worker?.terminate();
     worker = null;
@@ -229,7 +199,6 @@
     if (active) active.finish(null, unavailable);
     active = null;
     for (const job of queue.splice(0)) job.finish(null, unavailable);
-    update(aborted ? "" : "AI will retry when needed");
   }
 
   function send(data) {
@@ -256,12 +225,9 @@
     current.onmessage = ({data}) => {
       if (current !== worker) return;
       if (data.failed) return reset();
+      // Only show work on a submitted move. Preparation runs silently.
       if (data.progress) {
         if (ready) active?.report?.(data.progress);
-        else {
-          update(data.progress);
-          for (const job of queue) job.report?.(data.progress);
-        }
         return;
       }
       clearTimeout(timer);
@@ -269,14 +235,12 @@
         ready = true;
         for (let i = queue.length - 1; i >= 0; i--)
           if (queue[i].messages === null) queue.splice(i, 1)[0].finish(true);
-        update("AI ready");
       } else if (active) {
         active.finish(typeof data.move === "string" ? data.move : parse(data.answer));
         active = null;
       }
       pump();
     };
-    update("Loading AI…");
     if (current === worker) send({preload:true});
   }
 
@@ -286,7 +250,6 @@
     try{
       const api=await nativeModel();
       if(api && !signal?.aborted){
-        update("AI ready");
         const model=await api.create({initialPrompts:[{role:'system',content:instructions}],signal});
         try{return await model.prompt(query,{signal})}finally{model.destroy()}
       }
@@ -311,7 +274,6 @@
     const native = await builtIn(evidence, report, signal).catch(() => null);
     if (signal?.aborted) throw new Error(cancelled);
     if (native) return native;
-    report("Opening the local judge…");
     const result = await local(evidence, report, signal);
     if (result) return result;
     throw new Error(unclear);

@@ -214,7 +214,7 @@ function openProfile() {
   if (!accountData) return toast('Sign in to see your profile.');
   const games = Object.values(accountData.games || {}).filter(g => g?.role === 'A' || g?.role === 'B')
     .sort((a,b) => b.at-a.at);
-  const roleName = t => t === 'A' ? 'Client' : 'Company';
+  const roleName = t => teams[t];
   const date = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
   const fmt = n => n.toLocaleString('en-GB');
   function track(t) {
@@ -316,38 +316,28 @@ function openProfile() {
 }
 
 
-// All suggestions come from fixed text, even when a room uses a custom brief.
+// All suggestions come from fixed text, without revealing the answer.
 function writingHint(room, role) {
   const step = Math.min(room.rounds?.length || 0, 4);
   if (role === 'A') {
-    if (!step) {
-      const actor = ({
-        'L01-01':'organiser', 'L01-02':'dog walker', 'L01-03':'photographer',
-        'L01-04':'supplier', 'L01-05':'prize provider', 'L01-06':'caterer',
-        'L01-07':'bookshop', 'L01-08':'magazine', 'L01-09':'election organiser',
-        'L01-10':'client'
-      })[room.topic?.id];
-      if (typeof actor === 'string') return 'What result does the Client need? Start with “The '+actor+' must…”';
-      if (room.topic?.rule) return 'How can you protect the goal and follow the case rule? Try “The Company must…”';
-      return 'Who needs to do what? Start with “The Company must…” and name the result the Client needs.';
-    }
+    if (!step) return 'What should the Client have to do? Start with “The Client must…” and name a specific action.';
     return [
       '',
       'What made the last move possible? Keep the original promise and add “This must include…”',
       'Could two people read a word differently? Try “In this clause, … means …”',
-      'How could the Client check the result? Try “The Company meets this requirement only when…”',
+      'How will the Company check the result? Try “The Client meets this requirement only when…”',
       'Read your draft against all four moves. Where one still works, add “It is not enough to…”'
     ][step];
   }
   const last = room.attempts?.at(-1);
   if (last && !last.valid && last.step === step + 1) {
-    return 'Try a different move. Name the exact words that allow it, then explain “The Client still misses out because…”';
+    return 'Try a different move. Name the exact words that allow it, then explain “The Company still misses out because…”';
   }
   return [
     'Can you follow the words but miss the goal? Start with “I would…” and describe one concrete action.',
     'Read the new wording. What else does it allow? Try “I still meet the clause because…”',
     'Can a phrase mean two things? Try “I read ‘…’ to mean …, so I would…”',
-    'Compare the brief with the clause. Try “I can do everything required and the Client still won’t get…”',
+    'Compare the brief with the clause. Try “I can do everything required and the Company still won’t get…”',
     'Find a fresh move that survives every change. Try “My move is different because…”'
   ][step];
 }
@@ -356,7 +346,7 @@ function writingHint(room, role) {
 'use strict';
 const $=s=>document.querySelector(s), main=$('#main'),bar=$('#bar'),modal=$('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const teams={A:'Client',B:'Company'};
+const teams={A:'Company',B:'Client'};
 const safeGet=(k,db='sessionStorage')=>{try{return window[db].getItem('lp:'+k)}catch{return null}};
 function save(k,v,db='sessionStorage'){try{window[db].setItem('lp:'+k,v)}catch{}}
 let state=null,selfId='',token=uid(),code='',single=false,delta=0,busy=false,mode='',noticeTimer,polling=false,controller,progressText='',reconnecting=false;
@@ -369,7 +359,6 @@ const inviter=()=>new URL(location.pathname+'?room='+code,location.href).href;
 const defaultRoom=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
 const hexagon=(action,name,title)=>'<button type="button" class="square" data-act="'+action+'" title="'+title+'" aria-label="'+title+'">'+icon(name)+'</button>';
 const btn=(label,action,style='',symbol='',extra='')=>'<button type="button" class="btn '+style+'" data-act="'+action+'" '+extra+'>'+(symbol?icon(symbol):'')+label+'</button>';
-const field=(id,label,limit,placeholder,value='',rows=3)=>'<label for="'+id+'">'+label+'</label><textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea>';
 function beep(kind='click'){
  if(!sound||kind==='tick')return;
  try{
@@ -415,16 +404,16 @@ function roomForm(){
  $('#code').focus();
 }
 function help(){
- dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Client</h3><p>Write a clause that protects the brief. Close each loophole the Company finds.</p></div></div>'+
- '<div>'+portrait('B')+'<div><h3>Company</h3><p>Follow every word but spoil the plan. Find five different loopholes to win. Run out of time and the Client wins.</p></div></div></div>'+
+ dialog('How to play','<div class="guide"><div>'+portrait('A')+'<div><h3>Company</h3><p>Write a clause to protect the Company. Close each loophole the Client finds.</p></div></div>'+
+ '<div>'+portrait('B')+'<div><h3>Client</h3><p>Follow the wording but defeat its aim. Find five different loopholes to win. If time runs out, the Company wins.</p></div></div></div>'+
  '<div class="example"><p>“Keep our robes in the hotel.”</p><p>“Guests may not take bathrobes home.”</p><p><em>“I posted mine to my tailor.”</em></p></div>'+
- '<p>The Client can accept a move or explain an objection. The Company can try again or ask the AI to decide. The clock pauses for review.</p><p class="meta">In single player, AI checks every move. Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
+ '<p>The Company can accept a move or explain an objection. The Client can try again or ask the AI to decide. The clock pauses for review.</p><p class="meta">In single player, AI checks every move. Local rules are simplified for play.</p>'+btn('Got it','close','full'),'help','wide');
 }
 function listCases(){
  const filter=$('#search').value.trim().toLowerCase(),subject=$('#subject').value;
  const seen=new Set(state.unavailable),replays=$('#replays')?.checked||false;
  const chosen=zoneCases().filter(x=>seen.has(x.id)===replays&&(!subject||x.subject===subject)&&(!filter||(x.title+' '+x.subject+' '+x.brief).toLowerCase().includes(filter)));
- $('#results').innerHTML=chosen.map(x=>'<button class="choice" data-act="topic" data-id="'+x.id+'"><strong>'+esc(x.title)+'</strong><span class="meta">'+esc(x.subject)+' · Level '+x.level+'</span><span>'+esc(x.brief)+'</span></button>').join('')+(!chosen.length?'<p>No matching briefs.</p>':'');
+ $('#results').innerHTML=chosen.map(x=>'<button class="choice" data-act="topic" data-id="'+x.id+'">'+briefArt(x)+'<strong>'+esc(x.title)+'</strong><span class="meta">'+esc(x.subject)+'</span><span>'+esc(x.brief)+'</span></button>').join('')+(!chosen.length?'<p>No matching briefs.</p>':'');
  $('#results').scrollTop=0;
  const shuffle=modal.querySelector('[data-act="random"]');
  shuffle.disabled=replays||!chosen.length;
@@ -432,12 +421,8 @@ function listCases(){
 function cases(){
  const pool=zoneCases(),used=pool.filter(t=>state.unavailable.includes(t.id)).length;
  dialog('Choose a brief','<div class="filters"><input aria-label="Search briefs" type="search" placeholder="Search briefs" id="search"><div class="select"><select aria-label="Subject" id="subject"><option value="">All subjects</option>'+[...new Set(pool.map(c=>c.subject))].map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+icon('down')+'</div></div>'+
- '<div class="toolbar">'+btn('Surprise me','random','small','shuffle')+(state.solo?'':btn('Write your own','custom','small quiet','edit'))+(used?'<label class="show-played"><input type="checkbox" id="replays" '+(used===pool.length?'checked':'')+'> Played</label>':'')+'</div><div id="results"></div>','cases','wide');
+ '<div class="toolbar">'+btn('Surprise me','random','small','shuffle')+(used?'<label class="show-played"><input type="checkbox" id="replays" '+(used===pool.length?'checked':'')+'> Played</label>':'')+'</div><div id="results"></div>','cases','wide');
  listCases();$('#search').oninput=listCases;$('#subject').onchange=listCases;if($('#replays'))$('#replays').onchange=listCases;
-}
-function custom(){
- const c=state.topic.id?null:state.topic;
- dialog('Write a brief','<label for="ctitle">Title</label><input id="ctitle" maxlength="56" placeholder="The festival T-shirt" value="'+esc(c?.title)+'">'+field('cgoal','What does the Client want?',360,'Give both sides a clear goal.',c?.brief,4)+btn('Use this brief','saveTopic','full'),'custom');
 }
 function teamBox(t){
  const members=state.players.filter(p=>p.team===t),mine=player()?.team===t;
@@ -448,49 +433,77 @@ function teamBox(t){
 function multiplayer(){
  dialog('Multiplayer','<div class="mode-list">'+btn('Create room','create','full','add')+btn('Join room','join','quiet full','people')+'<div class="divider">or</div><button class="textbtn" data-act="single">Play on one device</button></div>','multi');
 }
-function zoneCases(zone=state.zone){return zone?briefs.filter(x=>x.zone===zone):briefs}
+function zoneCases(){return casesFor(state.zone,state.difficulty)}
 function chooseRegion(zone){
  if(!isHost())return toast('The host chooses the location.');
- act('region',{zone});
+ act('region',{zone:state.mapChoice===zone?null:zone});
 }
 function sourceNote(t){
  return t?.citation?'<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.citation)+' ↗</a>':'';
 }
 function rule(t){
- return t.rule?'<div class="localrule"><strong>'+esc(regions[t.zone])+' · Local rule</strong><p>'+esc(t.rule)+'</p>'+(state.phase==='lobby'?sourceNote(t):'')+'</div>':'';
+ if(!t.rule)return '';
+ const label=state.setup==='brief'&&t.zone===state.zone?'Local rule':esc(regions[t.zone])+' · Local rule';
+ return '<details class="localrule"><summary><strong>'+label+'</strong>'+icon('down')+'</summary>'+
+  '<div><p>'+esc(t.rule)+'</p>'+sourceNote(t)+'</div></details>';
 }
 function backButton(label){
- return isHost()?'<button class="textbtn back" data-act="back">'+icon('arrow')+label+'</button>':'';
+ return isHost()?'<button class="back" data-act="back" aria-label="Back to '+label+'">'+icon('arrow')+'<span><span class="back-prefix">Back to </span>'+label+'</span></button>':'';
 }
 function roomTools(){
  if(single)return '';
  return '<div class="room-tools"><button class="roomcode" data-act="copyCode" aria-label="Copy room code '+code+'">'+code+icon('copy')+'</button>'+
  '<button class="textbtn" data-act="invite">'+icon('link')+'Copy invite link</button><span class="net meta" id="status">'+esc(peerStatus().message)+'</span></div>';
 }
-let warmAI=false;
-function judgeOption(){
- const text=globalThis.judgeStatus?.()||'';
- if(text==='AI ready')return '<div class="warm ready">'+icon('check')+'AI ready</div>';
- return '<label class="warm"><input id="warmAI" type="checkbox" '+(warmAI?'checked':'')+'><span>Preload AI judge</span> <span id="warmStatus">'+esc(text||'Up to 550 MB')+'</span></label>';
-}
-function judgeProgress(){
- return '<span class="judge-progress" id="warmStatus">'+esc(globalThis.judgeStatus?.()||'')+'</span>';
-}
 function placeMap(){
- const host=isHost();
- const select=host?'<div class="map-choices">'+btn('Worldwide','world','','globe')+
- '<div class="select"><select aria-label="Choose a location from the list" id="zone"><option value="" disabled selected>Choose from list</option>'+Object.entries(regions).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select>'+icon('down')+'</div></div>':'';
- return '<section class="atlas"><h2>'+(host?'Where are we playing?':'The host is choosing a location…')+'</h2>'+
- '<div class="globe" '+(host?'':'inert')+'>'+worldMap(state.zone)+'</div>'+select+(state.solo?judgeOption():'')+'</section>';
+ const host=isHost(),choice=state.mapChoice??null;
+ const options=locations.map(id=>'<option value="'+id+'" '+(id===choice?'selected':'')+'>'+esc(regions[id])+'</option>').join('');
+ const controls=host?'<div class="map-controls"><div class="map-choices">'+
+  btn('Random','randomRegion','pick-country','dice')+
+  '<button type="button" class="btn next-region" data-act="nextRegion" '+(choice===null?'disabled':'')+'>Next step'+icon('arrow')+'</button></div>'+
+  '<div class="select"><select aria-label="Choose a location from the list" id="zone"><option value="" disabled '+(!choice?'selected':'')+'>Choose from list</option>'+options+'</select><span>Choose from list</span>'+icon('down')+'</div></div>':'';
+ return '<section class="atlas"><header><h2>Where are we playing?</h2>'+
+  '<p aria-live="polite" class="'+(choice?'picked-place':'')+'">'+(choice?esc(regions[choice]):host?'Choose from the countries below.':'The host is choosing a location…')+'</p></header>'+
+  '<div class="globe" '+(host?'':'inert')+'>'+worldMap(choice)+'</div>'+controls+'</section>';
+}
+function difficultyStage(){
+ const host=isHost(),available=levelsFor(state.zone),level=state.difficulty;
+ const nav=host?'<nav class="setup-nav compact" aria-label="Setup controls">'+backButton('map')+'</nav>':'';
+ const steps=difficulties.map(n=>'<button type="button" data-act="setDifficulty" data-level="'+n+'" aria-pressed="'+(n===level)+'" '+(available.includes(n)&&host?'':'disabled')+'>'+n+'</button>').join('');
+ return nav+'<section class="panel setup difficulty-stage"><h2>'+(host?'Choose your difficulty':'Choosing difficulty…')+'</h2>'+
+ '<div class="level-control" style="--fraction:'+((level-1)*25)+'%">'+
+ '<input type="range" id="difficulty" aria-label="Difficulty" min="1" max="5" step="1" value="'+level+'" '+(host&&available.length>1?'':'disabled')+'>'+
+ '<div class="level-ticks">'+steps+'</div><div class="level-ends"><span>Easy</span><span>Hard</span></div></div>'+
+ '<div class="brief-foot"><span class="meta" aria-live="polite">'+esc(regions[state.zone])+' · '+
+ (state.remainingCount?state.remainingCount+' new brief'+(state.remainingCount===1?'':'s'):'All played')+'</span>'+
+ (host?btn('Next step','nextDifficulty'):'<span class="meta">Waiting for the host…</span>')+'</div></section>';
+}
+function nearestDifficulty(value){
+ const levels=levelsFor(state.zone);
+ return levels.sort((a,b)=>Math.abs(a-value)-Math.abs(b-value)||Math.abs(b-state.difficulty)-Math.abs(a-state.difficulty))[0];
+}
+function previewDifficulty(input){
+ const level=nearestDifficulty(+input.value);
+ const section=input.closest('.level-control');
+ section.style.setProperty('--fraction',((level-1)*25)+'%');
+ section.querySelectorAll('[data-level]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.level===level)));
+}
+function setDifficulty(value){
+ if(!isHost()||state.setup!=='difficulty')return;
+ const level=nearestDifficulty(value);
+ const slider=$('#difficulty');
+ if(slider)slider.value=String(level);
+ if(level!==state.difficulty)act('difficulty',{level});
 }
 function briefStage(){
  const t=state.topic,host=isHost(),exhausted=state.replay&&state.remainingCount===0&&!state.picked;
  const shuffle=host&&zoneCases().some(x=>x.id!==t.id&&!state.unavailable.includes(x.id));
  const buttons=host?'<div class="case-tools">'+(shuffle?'<button class="textbtn" data-act="random">'+icon('shuffle')+'Shuffle</button>':'')+'<button class="textbtn" data-act="cases">'+icon('book')+'Browse</button></div>':'';
- return '<section class="panel setup brief-stage"><div class="between">'+backButton('Map')+buttons+'</div>'+
- (exhausted?'<h2>All played!</h2><p>Choose another location or browse past briefs.</p>':
- '<article class="brief-reveal"><h2>'+esc(t.title)+'</h2><p>'+esc(t.brief)+'</p>'+rule(t)+'</article>')+
- '<div class="brief-foot"><span class="meta">'+[esc(regions[state.zone]||'Worldwide'),exhausted?'':state.replay?'Played':t.level?'Level '+t.level:'Custom'].filter(Boolean).join(' · ')+'</span>'+
+ const nav=host?'<nav class="setup-nav" aria-label="Brief controls">'+backButton('difficulty')+buttons+'</nav>':'';
+ return nav+'<section class="panel setup brief-stage">'+
+ (exhausted?'<h2>All played!</h2><p>Try another difficulty or browse past briefs.</p>':
+ '<article class="brief-reveal"><div class="illustrated-title">'+briefArt(t)+'<h2>'+esc(t.title)+'</h2></div><p>'+esc(t.brief)+'</p>'+rule(t)+'</article>')+
+ '<div class="brief-foot"><span class="meta" aria-live="polite">'+esc(regions[state.zone])+(!exhausted&&state.replay?' · Played':'')+'</span>'+
  (host?(exhausted?btn('Choose replay','cases'):btn('Use this brief','chooseBrief')):'<span class="meta">Waiting for the host…</span>')+'</div></section>';
 }
 function soloTeams(){
@@ -502,15 +515,15 @@ function rolesStage(){
  const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
  const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
  const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'<p class="meta">Waiting for the host…</p>';
- return '<section class="panel setup role-stage'+(shared?' shared':'')+'">'+backButton('Brief')+'<h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
- '<details class="recap"><summary>'+esc(state.topic.title)+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
+ const nav=host?'<nav class="setup-nav'+(shared?' shared':'')+'" aria-label="Setup controls">'+backButton('brief')+'</nav>':'';
+ return nav+'<section class="panel setup role-stage'+(shared?' shared':'')+'"><h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
+ '<details class="recap"><summary>'+esc(state.topic.title)+' · '+esc(regions[state.zone])+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
  teamsBlock+'<div class="startblock">'+clockControl+start+'</div></section>';
 }
 function lobby(){
  const step=state.setup||'map';
- const stage=step==='map'?placeMap():step==='brief'?briefStage():rolesStage();
- return roomTools()+'<div class="setup-stage at-'+step+'">'+stage+
- (step==='map'?'':step==='roles'?judgeOption():warmAI?judgeProgress():'')+'</div>';
+ const stage=step==='map'?placeMap():step==='difficulty'?difficultyStage():step==='brief'?briefStage():rolesStage();
+ return roomTools()+'<div class="setup-stage at-'+step+'">'+stage+'</div>';
 }
 function remaining(){return Math.max(0,Math.ceil((state.phase==='hunt'?state.until-Date.now()-delta:state.left)/1000))}
 function tick(){
@@ -548,7 +561,7 @@ function handover(){
  const title=shared?'Pass to the '+teams[sideFor(r)]+'.':letter?'The clause is sealed.':'Ready?';
  return '<section class="handover">'+icon('letter')+'<h2>'+title+'</h2>'+
  (letter&&active()?'<p>The clock starts when you open it.</p>':'')+
- (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Company…</p>')+'</section>';
+ (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Client…</p>')+'</section>';
 }
 function faceDown(r){
  return r.phase==='sealed'||(single&&!r.solo&&['review','reject'].includes(r.phase)&&openedTurn!==r.turn);
@@ -563,7 +576,7 @@ function roundView(){
  if(p==='draft'){
    out=caption(step?'Close the loophole.':esc(t.title))+(step?briefRecap(t):'<p class="brief">'+esc(t.brief)+'</p>'+rule(t));
    if(step)out+=quote('Last loophole',r.rounds.at(-1).move,'accent');
-   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Client’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Company’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
    else out+=(step?details:'')+waiting('Drafting the clause…');
    return out;
  }
@@ -583,16 +596,16 @@ function roundView(){
  }
  if(p==='reject'&&r.solo)return caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  if(p==='reject'){
-   out=caption('The Client objects.')+details+quote('Loophole',r.move,'accent')+quote('Objection',r.objection,'objection');
+   out=caption('The Company objects.')+details+quote('Loophole',r.move,'accent')+quote('Objection',r.objection,'objection');
    if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept & retry','retry','quiet')+btn('Ask for a ruling','appeal','','gavel')+'</div>';
-   else out+=waiting('The Company can retry or appeal…');
+   else out+=waiting('The Client can retry or appeal…');
  }else if(p==='appeal'){
    out=caption('Checking the move.')+details+quote('Loophole',r.move,'accent')+
     waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
    out=caption(r.verdict.valid?'That counts.':'The clause holds.')+details+quote('Loophole',r.move,'accent')+
     '<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>'+
-    ((my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Company…'));
+    ((my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Client…'));
  }
  return out;
 }
@@ -604,11 +617,11 @@ function gameScreen(){
  const who=ended?pos+' / 5':judged||single&&!r.solo?'Round '+(pos+1)+' of 5':(active()?'You':r.solo?'Computer':'Other team')+' · Round '+(pos+1);
  const wide=ended||r.phase==='ruling'||(r.phase==='draft'&&pos>0);
  const top='<div class="match-head '+(ended||judged?'neutral':'team-'+side)+'"><div class="identity" role="status">'+(ended?icon('flag'):judged?icon('gavel'):portrait(side))+
- '<span><strong>'+turn+'</strong><small>'+who+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
+ '<span><strong>'+turn+'</strong><small>'+who+(r.topic?.zone?' · '+esc(regions[r.topic.zone]):'')+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
  const track=top+board(pos,wide);
- const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Client wins.':'The Company wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
+ const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Company wins.':'The Client wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
- return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>'+(!ended&&!judged&&warmAI?judgeProgress():'');
+ return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
 }
 function validateAction(){
  for(const [id,name,min] of [['draft','publish',5],['move','submit',4],['reason','reject',4]]){
@@ -679,6 +692,9 @@ function showAdvance(previous){
 function render(previous){
  if(!state)return home();
  const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
+ const keepDetails=!changed&&previous?.topic?.id===state.topic?.id;
+ const ruleOpen=keepDetails&&main.querySelector('.localrule[open]'),recapOpen=keepDetails&&main.querySelector('.recap[open]');
+ const focused=!changed&&state.phase==='lobby'?document.activeElement:null;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
    endAdvance(false);
@@ -692,19 +708,25 @@ function render(previous){
  document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
  main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
+ if(ruleOpen&&$('.localrule'))$('.localrule').open=true;
+ if(recapOpen&&$('.recap'))$('.recap').open=true;
+ if(focused?.id==='zone')$('#zone')?.focus({preventScroll:true});
+ if(focused?.dataset?.act==='pin')$('[data-act="pin"][data-id="'+focused.dataset.id+'"]')?.focus({preventScroll:true});
+ if(focused?.id==='difficulty')$('#difficulty')?.focus({preventScroll:true});
+ if(focused?.dataset?.act==='setDifficulty')$('[data-act="setDifficulty"][data-level="'+focused.dataset.level+'"]')?.focus({preventScroll:true});
+ if(['randomRegion','nextRegion'].includes(focused?.dataset?.act))$('[data-act="'+focused.dataset.act+'"]')?.focus({preventScroll:true});
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
  tick();validateAction();
  if(changed){
-   if(state.phase==='lobby'&&state.setup==='map')globalThis.cancelJudgePreload?.();
-   else if(warmAI&&(!previous||previous.setup==='map'))globalThis.preloadJudge?.();
+   if(!previous||(state.phase==='lobby'&&previous.phase!=='lobby'))globalThis.preloadJudge?.();
    if(!showAdvance(previous))driveSolo();
  }
 }
 function remember(){
  if(!state)return;
- save('session',JSON.stringify({code,token,single,warmAI,host:isHost(),name:nickname,owner:accountId}));
+ save('session',JSON.stringify({code,token,single,host:isHost(),name:nickname,owner:accountId}));
  if(isHost())save('host',JSON.stringify(match));
 }
 function update(res){
@@ -723,7 +745,6 @@ async function launch(join,local,solo=false){
    if(!nickname)return toast('Pick a nickname first.');
 
  }
- warmAI=solo?safeGet('preloadSolo','localStorage')!=='off':safeGet('preloadMulti','localStorage')==='on';
  single=local;code=join?$('#code').value.trim().toUpperCase():makeCode();
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
  token=uid();busy=true;
@@ -760,7 +781,7 @@ async function poll(){
 }
 function quit(){
  endAdvance(false);
- globalThis.cancelJudgePreload?.();warmAI=false;
+ globalThis.cancelJudgePreload?.();
  nickname='';
  if(!single&&!isHost()&&state)remoteCall({action:'leave',code,token}).catch(()=>{});
  if($('#disconnected'))$('#disconnected').remove();closeModal();controller?.abort();clearTimeout(robotTimer);robotController?.abort();closePeer();progressText='';lastSync='';lastSeenChat=0;state=null;match=null;code='';token=uid();selfId='';single=false;save('host','');save('session','');
@@ -795,7 +816,10 @@ function handle(action,b){
   case 'forgot':authPage('reset');break;
   case 'login':authPage('login');break;
   case 'role':act('role',{role:b.dataset.role});break;
-  case 'world':chooseRegion('');break;
+  case 'randomRegion':act('randomRegion');break;
+  case 'setDifficulty':setDifficulty(+b.dataset.level);break;
+  case 'nextDifficulty':act('nextDifficulty');break;
+  case 'nextRegion':if(state.mapChoice!=null)act('nextRegion');break;
   case 'back':act('back');break;
   case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
   case 'reveal':act('reveal');break;
@@ -811,8 +835,6 @@ function handle(action,b){
   case 'copyCode':copy(code,'Room code');break;
   case 'switch':act('switch',{team:b.dataset.team});break;
   case 'cases':cases();break;
-  case 'custom':custom();break;
-  case 'saveTopic':act('topic',{title:$('#ctitle').value,brief:$('#cgoal').value});break;
   case 'topic':act('topic',{id:b.dataset.id});break;
   case 'random':{
     if($('#search')?.value.trim()){
@@ -835,17 +857,20 @@ function handle(action,b){
   case 'publish':act('publish',{text:$('#draft').value});break;
   case 'submit':act('submit',{text:$('#move').value});break;
   case 'reject':act('reject',{text:$('#reason').value});break;
-  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move.'+(globalThis.judgeStatus?.()==='AI ready'?'':' The first check may download about 550 MB.')+'','judge','Ask for a ruling');break;
+  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move.','judge','Ask for a ruling');break;
   case 'judge':appeal();break;
   case 'cancel':act('cancel');break;
-  case 'giveup':confirmChoice('Concede the match?','The Client will win.','concede','Concede');break;
+  case 'giveup':confirmChoice('Concede the match?','The Company will win.','concede','Concede');break;
   case 'concede':act('giveup');break;
   case 'history':historyLog();break;
   case 'chat':teamChat();break;
   case 'accept':case 'retry':case 'continue':case 'reset':act(action);break;
  }
 }
-document.addEventListener('input',validateAction);
+document.addEventListener('input',e=>{
+ if(e.target.id==='difficulty')previewDifficulty(e.target);
+ else validateAction();
+});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');
  if(b&&!b.disabled){handle(b.dataset.act,b)}
@@ -856,19 +881,8 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='enter')launch(!!$('#code'),false);
  if(e.target.id==='send'){const input=$('#note');if(await act('chat',{text:input.value})){input.value='';input.focus()}}
 });
-document.addEventListener('change',e=>{if(e.target.id==='zone'&&e.target.value)chooseRegion(e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
+document.addEventListener('change',e=>{if(e.target.id==='difficulty')setDifficulty(+e.target.value);if(e.target.id==='zone'&&e.target.value)chooseRegion(e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
-window.addEventListener('loophole-judge',e=>{
- const status=$('#warmStatus');
- if(status)status.textContent=e.detail.message||($('#warmAI')?'Up to 550 MB':'');
-});
-document.addEventListener('change',e=>{
- if(e.target.id!=='warmAI'||!state)return;
- warmAI=e.target.checked;
- save(state.solo?'preloadSolo':'preloadMulti',warmAI?'on':'off','localStorage');remember();
- if(!warmAI)globalThis.cancelJudgePreload?.();
- else if(state.setup!=='map')globalThis.preloadJudge?.();
-});
 window.addEventListener('loophole-network',e=>{if($('#status'))$('#status').textContent=e.detail.message});
 window.addEventListener('beforeunload',e=>{if(state&&!single&&isHost()&&state.players.length>1&&state.phase!=='over'){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
@@ -879,7 +893,7 @@ async function restoreGame(){
  const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
  if(reload&&prior&&prior.owner===accountId&&(!defaultRoom||prior.code===defaultRoom)){
    try{
-     code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;warmAI=prior.warmAI===true;
+     code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;
      if(prior.host){
        match=JSON.parse(safeGet('host'));check(match?.code===code);
        const res=single?dispatch({action:'create',code,token,restore:true,played:playedIds()}):await remoteCall({action:'create',code,token,restore:true,played:playedIds()});
@@ -892,6 +906,13 @@ async function restoreGame(){
  
 }
 document.addEventListener('keydown',e=>{
+  if(e.target?.id==='difficulty'&&['ArrowLeft','ArrowDown','ArrowRight','ArrowUp'].includes(e.key)){
+    e.preventDefault();
+    const up=['ArrowRight','ArrowUp'].includes(e.key),levels=levelsFor(state.zone);
+    const next=up?levels.find(n=>n>state.difficulty):levels.reverse().find(n=>n<state.difficulty);
+    if(next)setDifficulty(next);
+    return;
+  }
   if(e.key==='Escape'&&$('#advance')?.hidden===false){endAdvance();return}
   if(['Enter',' '].includes(e.key)&&e.target.dataset?.act==='pin'){e.preventDefault();chooseRegion(e.target.dataset.id)}
 });
