@@ -71,7 +71,7 @@
 
         if (data.requestMove) {
           postMessage({progress:'The raccoon is looking for a new gap…'});
-          const [answer]=await generator(data.messages,{max_new_tokens:75,do_sample:false});
+          const [answer]=await generator(data.messages,{max_new_tokens:46,do_sample:false});
           const last=answer.generated_text.at(-1);
           postMessage({move:last.role==='assistant'?last.content:''});
           return;
@@ -171,8 +171,8 @@
   }
 
   globalThis.robotMove=async function(evidence,report,signal){
-    const instructions='You are the contractee in a game of loopholes. Find a new concrete action that follows the written rules exactly but defeats the stated goal. Do not repeat earlier actions. Respond in one short first-person sentence only. Use a different method from the list.';
-    let query=JSON.stringify(evidence);
+    const instructions='Play a word game. Obey the rule exactly but spoil the goal. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
+    const query='Goal: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
     try{
       if(globalThis.LanguageModel&&await LanguageModel.availability()==='available'){
         const model=await LanguageModel.create({initialPrompts:[{role:'system',content:instructions}],signal});
@@ -180,7 +180,14 @@
       }
     }catch{}
     if(signal.aborted)return '';
-    return await local({requestMove:true,messages:[{role:'system',content:instructions},{role:'user',content:query}]},report,signal);
+    return await local({requestMove:true,messages:[
+      {role:'system',content:instructions},
+      {role:'user',content:'Goal: Provide shade at lunchtime.\nRule: Put an umbrella on every table.\nTry changing the size of an item. Write your action starting with I.'},
+      {role:'assistant',content:'I place a tiny cocktail umbrella on every table.'},
+      {role:'user',content:'Goal: Let every guest enjoy the concert.\nRule: Give guests their tickets on Saturday.\nTry changing timing. Write your action starting with I.'},
+      {role:'assistant',content:'I distribute the tickets on Saturday night just after the concert ends.'},
+      {role:'user',content:query}
+    ]},report,signal);
   };
   globalThis.judgeAppeal = async function judgeAppeal(
     { goal, contract, move, rejection, previous = [] }, onProgress, signal
