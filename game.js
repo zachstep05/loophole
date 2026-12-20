@@ -32,6 +32,8 @@ function drawBrief(r,zone=r.zone||'',subject=''){
   const choices=options.length>1?options.filter(b=>b.id!==r.topic?.id):options;
   r.topic=choices[Math.floor(Math.random()*choices.length)];
   r.zone=zone;r.picked=false;
+  // A replacement brief needs host confirmation again, even if a new player caused it.
+  if(r.setup==='roles')r.setup='brief';
 }
 function dispatch(q){
   const {action:a,token}=q,now=Date.now();
@@ -41,7 +43,7 @@ function dispatch(q){
     const zone=q.zone??'';
     check(zone===''||briefs.some(b=>b.zone===zone),'Choose a location.');
     let person={id:uid(),photo:avatar(),team:'A',name:q.single?'Client':entry(q.name,20)};
-    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single&&q.solo?'B':'',zone,phase:'lobby',topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
+    match={code:q.code,host:person.id,players:[person],keys:{[token]:person.id},seen:{[person.id]:now},single:!!q.single,solo:q.single&&q.solo?'B':'',zone,phase:'lobby',setup:'map',topic:null,playedBy:{},seconds:120,turn:1,version:1,rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',until:0,left:0};
     if(q.single)match.players.push({id:uid(),name:'Company',team:'B'});
   }
   const r=match;
@@ -57,6 +59,10 @@ function dispatch(q){
     r.players.push(me);r.keys[token]=me.id;r.version++;
   }
   check(me,'You are no longer in this room.');
+  // Migrate saved rooms while preserving the exact brief, contract and timer.
+  if(r.zone==='EW')r.zone='UK';
+  if(r.topic?.zone==='EW')r.topic={...r.topic,zone:'UK'};
+  r.setup??=r.phase==='lobby'?(r.zone||r.picked?'brief':'map'):'roles';
   if(!r.playedBy){
     r.playedBy={};
     if(r.phase!=='lobby')markBriefPlayed(r);
@@ -67,8 +73,8 @@ function dispatch(q){
     const supplied=Array.isArray(q.played)?q.played.filter(id=>briefsById.has(id)):[];
     const ids=r.playedBy[me.id]=[...new Set([...saved,...supplied])];
     if(ids.length!==saved.length)r.version++;
-    const changed=joining||ids.length!==saved.length;
-    if(r.phase==='lobby'&&(!r.topic||(changed&&briefCounts(r).has(r.topic.id))))drawBrief(r);
+    const newConflict=ids.includes(r.topic?.id)&&!saved.includes(r.topic?.id);
+    if(r.phase==='lobby'&&(!r.topic||newConflict))drawBrief(r);
   }
   if(now-(r.seen[me.id]||now)>18000)r.version++;
   r.seen[me.id]=now;
@@ -90,7 +96,7 @@ function dispatch(q){
     check(id!==r.host,'The host closes the room by leaving.');
     const person=r.players.find(p=>p.id===id);if(!person)return;
     r.players=r.players.filter(p=>p.id!==id);delete r.seen[id];delete r.playedBy[id];
-    if(r.phase==='lobby'&&briefCounts(r).has(r.topic.id))drawBrief(r);
+    if(r.phase==='lobby'&&!r.picked&&briefCounts(r).has(r.topic.id))drawBrief(r);
     for(const key of Object.keys(r.keys))if(r.keys[key]===id)delete r.keys[key];
     if(!['lobby','over'].includes(r.phase)&&!r.players.some(p=>p.team===person.team))end(person.team==='A'?'B':'A','The other team left the room.');
     r.version++;
@@ -100,7 +106,7 @@ function dispatch(q){
   if(!['state','join','create'].includes(a)){
     if(a==='leave')remove(me.id);
     else if(a==='reset'){
-      check(host);transition('lobby');
+      check(host);transition('lobby');r.setup='brief';
       drawBrief(r);
       delete r.gameId;
       Object.assign(r,{rounds:[],attempts:[],chat:[],contract:'',move:'',objection:'',left:0,verdict:null,win:'',reason:'',aiError:''});
@@ -116,14 +122,24 @@ function dispatch(q){
           check(r.solo&&['A','B'].includes(q.role));r.solo=q.role;r.version++;
         }else if(a==='region'){
           check(typeof q.zone==='string','Choose a location.');
-          drawBrief(r,q.zone);r.version++;
+          drawBrief(r,q.zone);r.setup='brief';r.version++;
+        }else if(a==='chooseBrief'){
+          check(r.setup==='brief','Choose a location first.');
+          check(q.id===r.topic.id,'The case changed. Check the new brief and try again.');
+          r.setup='roles';r.version++;
+        }else if(a==='back'){
+          check(r.setup==='roles'||r.setup==='brief');
+          r.setup=r.setup==='roles'?'brief':'map';r.version++;
         }else if(a==='random'){
+          check(r.setup==='brief','Return to the brief to change it.');
           drawBrief(r,r.zone,q.subject);r.version++;
         }else if(a==='time'){check([30,60,90,120,180,300].includes(q.seconds));r.seconds=q.seconds;r.version++}
         else if(a==='topic'){
+          check(r.setup==='brief','Return to the brief to change it.');
           const chosen=q.id?briefsById.get(q.id):{title:entry(q.title,56),brief:entry(q.brief,360,8),subject:'Custom brief'};
           check(chosen&&(!r.solo||chosen.id));if(r.zone&&chosen.zone!==r.zone)r.zone='';r.topic=chosen;r.picked=true;r.version++;
         }else if(a==='start'){
+          check(r.setup==='roles','Choose a location and confirm the brief first.');
           check(['A','B'].every(t=>r.players.some(p=>p.team===t&&(r.single||now-r.seen[p.id]<18000))),'You need a player on each team.');
           check(!q.id||q.id===r.topic.id,'The case changed. Check the new brief and try again.');
           if(briefCounts(r).has(r.topic.id))check(q.replay===true&&q.id===r.topic.id,'This case has been played. Choose another or confirm a replay.');
@@ -136,7 +152,9 @@ function dispatch(q){
       if(a==='publish'&&r.phase==='draft'){
         const c=entry(q.text,r.solo==='B'?2700:1200,5);
         check(!r.rounds.some(p=>normal(c)===normal(p.contract)),'Revise the contract to close the last loophole.');
-        r.contract=c;r.move='';r.objection='';r.verdict=null;r.left=r.seconds*1000;transition('hunt');r.until=now+r.left;
+        r.contract=c;r.move='';r.objection='';r.verdict=null;r.left=r.seconds*1000;transition('sealed');
+      }else if(a==='reveal'&&r.phase==='sealed'){
+        transition('hunt');r.until=now+r.left;
       }else if(a==='submit'&&r.phase==='hunt'){
         const move=entry(q.text,400,4);
         check(!r.attempts.some(p=>normal(p.move)===normal(move)),'That move was already tried. Find a different one.');
@@ -165,5 +183,7 @@ function dispatch(q){
   const replay=r.phase==='lobby'&&unavailable.includes(r.topic.id);
   const remainingCount=r.phase==='lobby'?briefs.filter(b=>(!r.zone||r.zone===b.zone)&&!unavailable.includes(b.id)).length:0;
   const room={...rest,unavailable:host?unavailable:[],remainingCount,replay,players:r.players.map(p=>({...p,away:!r.single&&now-seen[p.id]>18000})),chat:chat.filter(c=>c.team===team)};
+  // Keep the clause off the Company's device until somebody on that side opens it.
+  if(r.phase==='sealed'&&(r.single?r.solo!=='A':me.team==='B'))room.contract='';
   return {now,room:JSON.parse(JSON.stringify(room)),me:me.id};
 }

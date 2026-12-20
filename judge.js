@@ -14,7 +14,61 @@
     required: ["valid", "reason"], additionalProperties: false
   };
   const unclear = "The judge gave no clear ruling. Retry the appeal or accept the rejection.";
-  let worker, busy = false;
+  const unavailable = "The judge couldn’t run. Check your connection and try on a desktop browser.";
+  const cancelled = "Appeal cancelled.";
+  const queue = [], preloads = new Set();
+  let worker, active, timer, nativeCheck, ready = false, status = "";
+
+  function update(message) {
+    if (message === status) return;
+    status = message;
+    if (typeof CustomEvent === "function")
+      globalThis.dispatchEvent?.(new CustomEvent("loophole-judge", { detail: { message } }));
+  }
+
+  // Share the asynchronous capability check. Once WASM starts, keep using that copy.
+  async function nativeModel() {
+    const api = globalThis.LanguageModel;
+    if (worker || !api) return null;
+    nativeCheck ??= Promise.resolve().then(() => api.availability())
+      .then(state => state === "available" ? api : null)
+      .catch(() => null).finally(() => { nativeCheck = null; });
+    return nativeCheck;
+  }
+
+  function constrainedNetwork() {
+    const link = globalThis.navigator?.connection;
+    return link && (link.saveData || link.metered || link.type === "cellular" ||
+      ["slow-2g", "2g", "3g"].includes(link.effectiveType) ||
+      (link.downlink > 0 && link.downlink < 1.5));
+  }
+
+  globalThis.judgeStatus = () => status;
+  globalThis.cancelJudgePreload = () => {
+    for (const ctrl of preloads) ctrl.abort();
+  };
+  globalThis.addEventListener?.("pagehide", globalThis.cancelJudgePreload);
+  globalThis.preloadJudge = async function preloadJudge(signal) {
+    if (signal?.aborted) return false;
+    const ctrl = new AbortController();
+    const cancel = () => ctrl.abort();
+    preloads.add(ctrl);
+    signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const api = await nativeModel();
+      if (ctrl.signal.aborted) return false;
+      if (api || ready) { update("AI ready"); return true; }
+      if (!worker && constrainedNetwork()) {
+        update("AI download deferred");
+        return false;
+      }
+      return await local(null, null, ctrl.signal);
+    } catch { return false; }
+    finally {
+      preloads.delete(ctrl);
+      signal?.removeEventListener("abort", cancel);
+    }
+  };
 
   function parse(text) {
     if (typeof text !== "string") return null;
@@ -33,8 +87,9 @@
   }
 
   async function builtIn(evidence, report, signal) {
-    const api = globalThis.LanguageModel;
-    if (!api || await api.availability() !== "available") return null;
+    const api = await nativeModel();
+    if (!api || signal?.aborted) return null;
+    update("AI ready");
     report("Reviewing the wording on this device…");
     const session = await api.create({
       initialPrompts: [{ role: "system", content: instruction }],
@@ -63,12 +118,13 @@
               const pct = Math.floor(progress);
               if (pct > last) {
                 last = pct;
-                postMessage({ progress: pct < 100 ? "Loading judge · " + pct + "%" : "Preparing the judge…" });
+                postMessage({ progress: pct < 100 ? "Loading AI · " + pct + "%" : "Preparing AI…" });
               }
             }
           });
         }
 
+        if (data.preload) return postMessage({ready:true});
         if (data.requestMove) {
           postMessage({progress:'Looking for another loophole…'});
           const [answer]=await generator(data.messages,{max_new_tokens:46,do_sample:false});
@@ -137,49 +193,105 @@
     };
   }
 
+  // A single download serves all waiting callers. Serialise inferences so that
+  // concurrent requests cannot replace one another's message handlers.
   function local(messages, report, signal) {
-    const unavailable = "The judge couldn’t run. Check your connection and try on a desktop browser.";
     return new Promise((resolve, reject) => {
-      if (!worker) {
-        const url = URL.createObjectURL(new Blob(["(", runModel.toString(), ")()"], { type: "text/javascript" }));
-        try { worker = new Worker(url, { type: "module" }); }
-        catch { reject(new Error(unavailable)); return; }
-        finally { URL.revokeObjectURL(url); }
-      }
-      function clear() {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", stop);
-        worker.onmessage = worker.onerror = worker.onmessageerror = null;
-      }
-      function stop() {
-        clear();
-        worker.terminate();
-        worker = null;
-        reject(new Error(signal?.aborted ? "Appeal cancelled." : unavailable));
-      }
-      const timer = setTimeout(stop, 600000);
-      signal?.addEventListener("abort", stop, { once: true });
-      worker.onerror = worker.onmessageerror = stop;
-      worker.onmessage = ({ data }) => {
-        if (data.failed) return stop();
-        if (data.progress) return report(data.progress);
-        clear();
-        resolve(typeof data.move==='string'?data.move:parse(data.answer));
+      if (signal?.aborted) return reject(new Error(cancelled));
+      const job = {
+        messages, report,
+        finish(value, error) {
+          signal?.removeEventListener("abort", abort);
+          if (error) reject(new Error(error));
+          else resolve(value);
+        }
       };
-      worker.postMessage(messages);
+      function abort() {
+        const i = queue.indexOf(job);
+        if (i >= 0) queue.splice(i, 1);
+        job.report = null;
+        job.finish(null, cancelled);
+        if (!queue.length && (!ready || active === job)) reset(true);
+      }
+      signal?.addEventListener("abort", abort, { once: true });
+      queue.push(job);
+      if (!worker) start();
+      else if (!ready) report?.(status);
+      else pump();
     });
+  }
+
+  function reset(aborted = false) {
+    clearTimeout(timer);
+    worker?.terminate();
+    worker = null;
+    ready = false;
+    if (active) active.finish(null, unavailable);
+    active = null;
+    for (const job of queue.splice(0)) job.finish(null, unavailable);
+    update(aborted ? "" : "AI will retry when needed");
+  }
+
+  function send(data) {
+    timer = setTimeout(() => reset(), 600000);
+    try { worker.postMessage(data); }
+    catch { reset(); }
+  }
+
+  function pump() {
+    if (active || !ready || !queue.length) return;
+    active = queue.shift();
+    send(active.messages);
+  }
+
+  function start() {
+    let url;
+    try {
+      url = URL.createObjectURL(new Blob(["(", runModel.toString(), ")()"], { type: "text/javascript" }));
+      worker = new Worker(url, { type: "module" });
+    } catch { reset(); return; }
+    finally { if (url) URL.revokeObjectURL(url); }
+    const current = worker;
+    current.onerror = current.onmessageerror = () => { if (current === worker) reset(); };
+    current.onmessage = ({data}) => {
+      if (current !== worker) return;
+      if (data.failed) return reset();
+      if (data.progress) {
+        if (ready) active?.report?.(data.progress);
+        else {
+          update(data.progress);
+          for (const job of queue) job.report?.(data.progress);
+        }
+        return;
+      }
+      clearTimeout(timer);
+      if (data.ready) {
+        ready = true;
+        for (let i = queue.length - 1; i >= 0; i--)
+          if (queue[i].messages === null) queue.splice(i, 1)[0].finish(true);
+        update("AI ready");
+      } else if (active) {
+        active.finish(typeof data.move === "string" ? data.move : parse(data.answer));
+        active = null;
+      }
+      pump();
+    };
+    update("Loading AI…");
+    if (current === worker) send({preload:true});
   }
 
   globalThis.robotMove=async function(evidence,report,signal){
     const instructions='Play a word game. Obey the rule exactly but spoil the goal. Write one physical or business action, different from earlier actions. Start with "I" followed by a present-tense verb. Use 15 words or less. No explanation.';
     const query='Goal: '+evidence.goal+'\nRule: '+evidence.rules+'\nEarlier actions to avoid: '+evidence.earlier.join(' | ')+'\nTry changing '+evidence.angle+'. Write your action starting with I.';
     try{
-      if(globalThis.LanguageModel&&await LanguageModel.availability()==='available'){
-        const model=await LanguageModel.create({initialPrompts:[{role:'system',content:instructions}],signal});
+      const api=await nativeModel();
+      if(api && !signal?.aborted){
+        update("AI ready");
+        const model=await api.create({initialPrompts:[{role:'system',content:instructions}],signal});
         try{return await model.prompt(query,{signal})}finally{model.destroy()}
       }
     }catch{}
-    if(signal.aborted)return '';
+    if(signal?.aborted)return '';
     return await local({requestMove:true,messages:[
       {role:'system',content:instructions},
       {role:'user',content:'Goal: Provide shade at lunchtime.\nRule: Put an umbrella on every table.\nTry changing the size of an item. Write your action starting with I.'},
@@ -192,20 +304,16 @@
   globalThis.judgeAppeal = async function judgeAppeal(
     { goal, contract, move, rejection, previous = [] }, onProgress, signal
   ) {
-    if (busy) throw new Error("The judge is already reviewing a move.");
     const report = message => onProgress?.(message);
     const evidence = JSON.stringify({ goal, contract, move, rejection, previous })
       .replaceAll("<", "\\u003c").replaceAll(">", "\\u003e");
-    busy = true;
-    try {
-      if (signal?.aborted) throw new Error("Appeal cancelled.");
-      const native = await builtIn(evidence, report, signal).catch(() => null);
-      if (native) return native;
-      report("Opening the local judge…");
-      if (signal?.aborted) throw new Error("Appeal cancelled.");
-      const result = await local(evidence, report, signal);
-      if (result) return result;
-      throw new Error(unclear);
-    } finally { busy = false; }
+    if (signal?.aborted) throw new Error(cancelled);
+    const native = await builtIn(evidence, report, signal).catch(() => null);
+    if (signal?.aborted) throw new Error(cancelled);
+    if (native) return native;
+    report("Opening the local judge…");
+    const result = await local(evidence, report, signal);
+    if (result) return result;
+    throw new Error(unclear);
   };
 })();

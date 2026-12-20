@@ -1,4 +1,7 @@
 const shapes={
+ globe:"M12 2a10 10 0 1 1-.01 0M2 12h20M12 2C6 7 6 17 12 22 18 17 18 7 12 2Z",
+ bulb:"M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9z M10 21h4 M12 17v-6 M9 9l3 2 3-2",
+ letter:"M2 5h20v14H2ZM2 6l10 7L22 6",
  arrow:'M3 12h18m-7-7 7 7-7 7', shuffle:'M3 6h2c5 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3',
  solo:'M12 3a4 4 0 1 1-.01 0 M5 21v-2a7 5 0 0 1 14 0v2z',
  book:'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1z M12 6v14',
@@ -48,28 +51,37 @@ function exampleStrip(){
    '<div><p>“No <span class="under">parking</span><br>on the lawn.”</p>'+stripArt('sign')+'</div>'+
    '<div><p><em>“I’m on my<br>seventh lap.”</em></p>'+stripArt('car')+'</div></section>';
 }
-function board(step,wide=false,moved=false){
+function board(step,wide=false,unfold=false,portraitView=false){
  const title=step+' of five steps completed';
  if(!wide)return '<div role="img" aria-label="'+title+'" class="track">'+Array.from({length:6},(_,n)=>
     '<span class="'+(n===step?'current':n<step?'taken':'')+'">'+(n===step?portrait('B'):n===0?'Start':n)+'</span>').join('')+'</div>';
- // Sample both edges along the normal, keeping the ribbon an even width.
+ // Sample the edges along the normal, keeping the width even through each bend.
+ const orient=(x,y)=> (portraitView?[206-y,x]:[x,y]).map(n=>Number(n.toFixed(1)));
  const point=(t,offset=0)=>{
    const a=t*Math.PI/3, slope=-46*Math.PI/300*Math.cos(a), d=offset/Math.sqrt(1+slope*slope);
-   return [45+t*100-slope*d,102-46*Math.sin(a)+d].map(n=>n.toFixed(1));
+   return orient(45+t*100-slope*d,102-46*Math.sin(a)+d);
  };
  const colours=['pink','mint','gold','blue','paper','mint'];
  const path=colours.map((c,i)=>{
    const edge=n=>Array.from({length:21},(_,k)=>point(i+k/20,n));
-   const p=edge(-41).concat(edge(41).reverse()).join('L');
-   const ink=c==='blue'?'paper':'ink';
-   return '<path d="M'+p+'Z" fill="var(--'+c+')" stroke="var(--ink)" stroke-width="2"/>'+
-    (i===step?'':'<text transform="translate('+point(i+.5)+') rotate('+(-23*Math.cos((i+.5)*Math.PI/3))+')" fill="var(--'+ink+')" text-anchor="middle" y="'+(i?14:7)+'" class="'+(i?'num':'origin')+'">'+(i||'Start')+'</text>');
+   const d=edge(-41).concat(edge(41).reverse()).join('L');
+   const ink=c==='blue'?'paper':'ink',angle=portraitView?0:-23*Math.cos((i+.5)*Math.PI/3);
+   const fold=unfold?' class="fold" style="transform-origin:'+point(i).join('px ')+'px;--delay:'+(50+i*95)+'ms;--tilt:'+(i%2?1:-1)+'"':'';
+   return '<g'+fold+'><path d="M'+d+'Z" fill="var(--'+c+')" stroke="var(--ink)" stroke-width="2"/>'+
+     (!unfold&&i===step?'':'<text transform="translate('+point(i+.5)+') rotate('+angle+')" fill="var(--'+ink+')" text-anchor="middle" y="'+(i?14:7)+'" class="'+(i?'num':'origin')+'">'+(i||'Start')+'</text>')+'</g>';
  }).join('');
- const pos=point(step+.5);
- return '<svg class="ribbon" viewBox="0 0 690 206" role="img" aria-label="'+title+'">'+path+
- '<g transform="translate('+pos+')">'+(moved?'<animateTransform attributeName="transform" type="translate" dur=".32s" from="'+point(step-.5)+'" to="'+pos+'"/>':'')+
- '<rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--paper)" stroke-width="7"/><rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/><text x="0" y="8" text-anchor="middle" fill="var(--ink)" font-size="23" font-weight="800">'+step+'</text></g>'+
- '<g fill="var(--blue)" transform="translate(42 20)">'+sparkle+'</g><g fill="var(--mint)" transform="translate(155 156)">'+sparkle+'</g><g fill="var(--pink)" transform="translate(480 50)">'+sparkle+'</g><g fill="var(--gold)" transform="translate(580 38)">'+sparkle+'</g></svg>';
+ const pos=point(step+.5),prev=point(step-.5),mid=point(step);
+ // Follow the same route in either orientation. Lift off the paper, then settle into the square.
+ mid[portraitView?0:1]-=32;
+ const variables=(p,name)=>'--x'+name+':'+p[0]+'px;--y'+name+':'+p[1]+'px;';
+ const token=unfold?'<g class="piece" style="'+variables(prev,'a')+variables(mid,'m')+variables(pos,'b')+'">':'<g transform="translate('+pos+')">';
+ const shine=[[52,30,'blue'],[165,166,'mint'],[490,60,'pink'],[590,48,'gold']].map(([x,y,c])=>
+   '<g fill="var(--'+c+')" transform="translate('+orient(x,y)+')"><g class="glint" transform="translate(-10 -10)">'+sparkle+'</g></g>').join('');
+ const accent=unfold?'<g transform="translate('+pos+')"><g class="landing" stroke="var(--ink)" stroke-width="2.8" stroke-linecap="round">'+Array.from({length:8},(_,i)=>'<path transform="rotate('+(22.5+45*i)+')" d="M0 -37v-10"/>').join('')+'</g></g>':'';
+ const pieceMark=unfold?'<path d="'+shapes.search+'" stroke="var(--ink)" fill="none" stroke-width="2.2" stroke-linecap="round" transform="scale(1.25) translate(-12 -12)"/>':
+   '<text x="0" y="8" text-anchor="middle" fill="var(--ink)" font-size="23" font-weight="800">'+step+'</text>';
+ return '<svg class="ribbon'+(portraitView?' vertical':'')+'" viewBox="0 0 '+(portraitView?'206 690':'690 206')+'" role="img" aria-label="'+title+'">'+path+shine+accent+token+
+   '<rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--paper)" stroke-width="7"/><rect x="-21" y="-21" width="42" height="42" rx="6" transform="rotate(45)" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>'+pieceMark+'</g></svg>';
 }
 
 
@@ -77,19 +89,18 @@ function board(step,wide=false,moved=false){
 function worldMap(selected) {
   const locations = [
     // Code, accessible name, longitude, latitude, label centre
-    ['US','United States',-99,39,118,141],
-    ['CA','Canada',-106,55,201,51],
-    ['UK','United Kingdom',-4,56,317,36],
-    ['EW','England and Wales',-1,52,290,98],
-    ['EU','European Union',12,51,426,59],
-    ['FR','France',2,46,349,142],
+    ['US','United States',-99,39,128,141],
+    ['CA','Canada',-106,55,199,47],
+    ['UK','United Kingdom',-3,54,309,51],
+    ['EU','European Union',12,51,423,56],
+    ['FR','France',2,46,315,134],
     ['ZA','South Africa',25,-29,460,301],
-    ['IN','India',78,22,475,173],
-    ['SG','Singapore',104,1,530,230],
+    ['IN','India',78,22,468,174],
+    ['SG','Singapore',104,1,526,237],
     ['HK','Hong Kong',114,22,573,109],
-    ['PH','Philippines',122,13,636,166],
-    ['AU','Australia',135,-25,586,299],
-    ['NZ','New Zealand',173,-42,684,255]
+    ['PH','Philippines',122,13,638,165],
+    ['AU','Australia',135,-25,587,301],
+    ['NZ','New Zealand',173,-42,673,266]
   ];
   const px = lon => Math.round(360 + lon*1.9);
   const py = lat => Math.round(212 - lat*2.42);
@@ -104,11 +115,11 @@ function worldMap(selected) {
       '-72 78 -58 81 -35 81 -22 79 -17 76 -22 72 -22 69 -36 65 -42 60 -48 61 -54 68 -54 73 -65 76',
       '-25 65 -21 67 -14 66 -13 64 -21 63',
       // Caribbean and South America
-      '-85 23 -79 23 -74 20 -78 20','-74 20 -69 20 -68 18 -74 18',
+      '-85 23 -79 23 -74 20 -78 20','-74 20 -69 20 -68 18 -74 18', '-67 19 -65 19 -65 18 -67 18', '-79 18 -76 18 -77 17', '-79 26 -77 27 -78 25',
       '-80 8 -75 12 -71 11 -68 12 -61 10 -57 6 -51 4 -49 0 -42 -3 -35 -6 -35 -11 -39 -16 -41 -22 -46 -25 -49 -28 -53 -33 -58 -35 -58 -38 -63 -40 -65 -46 -69 -51 -65 -55 -72 -54 -76 -49 -74 -39 -72 -30 -71 -22 -73 -17 -77 -13 -81 -6 -80 -1 -78 4',
       // Eurasia
       '-9 36 -9 43 -2 43 -5 48 0 49 5 52 8 55 11 54 15 55 21 54 25 59 30 60 23 60 20 65 18 62 17 58 13 56 11 59 6 58 5 62 12 66 20 70 29 71 39 68 40 66 33 66 39 64 44 66 55 68 64 69 67 72 70 73 73 68 78 73 86 73 101 77 112 75 113 72 124 73 130 71 141 73 150 70 163 69 175 69 180 66 172 64 177 62 163 61 159 56 157 51 155 56 158 61 150 60 141 59 136 55 140 51 139 47 133 43 129 42 129 37 126 34 125 39 120 40 122 37 119 36 122 31 120 26 115 22 109 21 106 20 109 15 107 11 105 9 103 12 100 13 100 7 104 2 102 1 99 6 98 12 96 16 94 16 91 22 87 21 85 18 81 15 80 10 77 8 73 15 71 20 68 22 66 25 60 25 56 27 54 26 51 27 49 30 50 25 55 24 57 26 60 22 57 17 52 15 44 12 42 16 39 22 35 29 34 32 36 36 32 36 27 37 26 40 30 41 34 42 39 41 41 43 36 46 32 46 30 45 28 42 24 39 23 36 20 38 19 41 15 44 13 45 15 42 18 40 16 38 12 42 8 44 3 43 1 40 -2 37',
-      '-6 50 1 51 0 54 -3 56 -2 59 -6 58 -5 54 -3 53', '-11 51 -9 55 -6 55 -7 51',
+      '-6 50 -4 51 -5 52 -3 53 -3 54 -5 55 -6 57 -5 59 -3 58 -2 57 -3 56 -1 54 1 53 2 52 1 51', '-10 51 -10 53 -9 54 -8 55 -6 55 -6 52',
       '9 54 9 58 11 58 12 54', '13 37 15 38 15 36','8 39 8 43 10 43 10 39',
       '53 72 57 76 65 77 58 74 56 71', '139 44 143 44 146 43 141 41',
       '141 41 142 38 139 35 135 34 130 31 130 34 137 36', '142 54 144 53 143 47 141 46',
@@ -146,7 +157,7 @@ function worldMap(selected) {
     for(const island of [
       '-177 52 -174 53 -173 52 -176 51', '-172 53 -168 54 -168 53 -170 52',
       '-158 22 -157 22 -157 21 -158 21','-156 20 -155 20 -155 19 -156 19',
-      '-8 61 -6 62 -6 61 -7 60','-19 29 -16 29 -15 28 -17 28',
+      '-8 61 -6 62 -6 61 -7 60', '-31 39 -28 39 -28 38 -30 38', '-24 16 -22 16 -23 14', '-60 -51 -57 -51 -58 -52 -60 -52', '11 79 15 80 21 79 18 76 14 77', '55 -20 56 -21 55 -21', '57 -20 58 -20 57 -21', '73 4 74 3 73 2','-19 29 -16 29 -15 28 -17 28',
       '10 37 12 38 12 37 11 36','24 36 26 36 26 35 24 35','32 35 35 36 34 35 32 34',
       '108 19 111 20 110 18 109 18', '124 -9 127 -8 126 -10 123 -10',
       '166 -21 168 -22 166 -22 164 -20', '177 -18 179 -17 178 -19 177 -19'
@@ -160,19 +171,19 @@ function worldMap(selected) {
       '<g fill="'+blue+'" opacity=".16">'+texture+'<g transform="rotate(180 360 180)">'+texture+'</g></g>'+
       '<path d="'+shapes.map(outline).join('')+'" fill="'+land+'" stroke="'+land+'" stroke-width="1.2" stroke-linejoin="round"/>'+
       '<path d="'+lakes.map(outline).join('')+'" fill="'+ocean+'" stroke="'+ocean+'" stroke-width=".9"/>'+
-      star(76,223,10,gold)+star(96,232,5,blue)+star(289,269,7,blue)+
-      star(303,258,4,gold)+star(484,60,7,paper)+star(618,66,6,paper);
+      star(76,223,8,gold)+star(94,232,4,blue)+star(289,269,6,blue)+
+      star(303,258,3,gold)+star(484,60,6,paper)+star(618,66,5,paper);
   }
   const lines=[],pins=[];
   for(const [id,name,lon,lat,x,y] of locations){
     const on=selected===id,a=px(lon),b=py(lat);
-    lines.push('<path stroke="'+blue+'" stroke-linecap="round" stroke-width="1.9" d="M'+a+' '+b+'L'+x+' '+y+'"/>'+
-      '<circle cx="'+a+'" cy="'+b+'" r="3.5" fill="'+(on?gold:paper)+'" stroke="'+blue+'" stroke-width="2"/>');
+    lines.push('<path stroke="'+blue+'" stroke-linecap="round" stroke-width="1.55" d="M'+a+' '+b+'L'+x+' '+y+'"/>'+
+      '<circle cx="'+a+'" cy="'+b+'" r="3.15" fill="'+(on?gold:paper)+'" stroke="'+blue+'" stroke-width="1.7"/>');
     pins.push('<g transform="translate('+x+' '+y+')" role="button" tabindex="0" aria-label="'+name+'" aria-pressed="'+on+'" data-act="pin" data-id="'+id+'" style="cursor:pointer;touch-action:manipulation">'+
-      '<title>'+name+'</title><circle r="29" fill="transparent"/>'+
-      (on?'<circle r="27" fill="'+gold+'"/>':'')+
-      '<path class="pin-disc" d="M-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0Z" fill="'+(on?blue:paper)+'" stroke="'+blue+'" stroke-width="2.5"/>'+
-      '<text y="6.6" text-anchor="middle" font-size="19" font-weight="800" letter-spacing="-.4" fill="'+(on?'#FFFFFF':ink)+'" pointer-events="none">'+id+'</text></g>');
+      '<title>'+name+'</title><circle r="34" fill="transparent"/>'+
+      (on?'<circle r="25" fill="'+gold+'"/>':'')+
+      '<path class="pin-disc" d="M-20 0a20 20 0 1 1 40 0a20 20 0 1 1-40 0Z" fill="'+(on?blue:paper)+'" stroke="'+blue+'" stroke-width="2"/>'+
+      '<text y="6" text-anchor="middle" font-size="17.5" font-weight="800" letter-spacing="-.4" fill="'+(on?'#FFFFFF':ink)+'" pointer-events="none">'+id+'</text></g>');
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="100%" role="group" aria-label="Choose a jurisdiction" font-family="Nunito Sans, sans-serif">'+
     worldMap.coast+'<g pointer-events="none">'+lines.join('')+'</g>'+pins.join('')+'</svg>';

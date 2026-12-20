@@ -1,5 +1,5 @@
 // Public web app configuration. Access to profiles is controlled by Firebase rules.
-let accountData=null, accountId='', authReady=false, pendingPlay='', prospectiveNick='', authIssue='', gameStore, databaseAPI, signAPI, loginService, stopAccount;
+let accountData=null, accountId='', authReady=false, prospectiveNick='', authIssue='', gameStore, databaseAPI, signAPI, loginService, stopAccount;
 const personalConfig={
  apiKey:'AIzaSyAV4qj6CshAT1HwRbiBbAxvYSitZdvzt_4',
  authDomain:'loophole-9960d.firebaseapp.com',
@@ -9,7 +9,7 @@ const personalConfig={
 };
 function profileButton(){
  if(state)return '';
- if(!accountData?.nickname)return btn('Sign in','account','small quiet auth-link','solo');
+ if(!accountData?.nickname)return '';
  return '<button class="auth-link" data-act="account" title="Your profile" aria-label="Your profile">'+(accountData.photo?'<img alt="" src="'+accountData.photo+'">':icon('solo'))+'<span>'+esc(accountData.nickname)+'</span></button>';
 }
 function explainAuth(e){
@@ -27,21 +27,31 @@ function explainAuth(e){
   'auth/too-many-requests':'Too many attempts. Please wait a little and try again.'
  })[e.code]||'Could not complete sign-in. Try again or use a different sign-in method.';
 }
-function authDialog(kind='login'){
+function showEntry(title,body){
+ if(modal.open)closeModal();
+ mode='auth';
+ document.body.className='entry';
+ bar.innerHTML='';
+ main.innerHTML='<section class="entry-page">'+
+  '<div class="entry-logo"><h1>'+stars()+logotype()+'</h1>'+
+  '<div class="entry-scene" aria-hidden="true">'+stripArt('lawn')+stripArt('sign')+stripArt('car')+'</div></div>'+
+  '<div class="login-sheet"><h2>'+esc(title)+'</h2>'+body+'<div role="alert" class="error"></div></div></section>';
+}
+function authPage(kind='login'){
  if(authIssue){
-   dialog('Connection issue','<p>'+esc(authIssue)+'</p>'+btn('Try again','reconnect','full'),'auth');return;
+   showEntry('Connection issue','<p>'+esc(authIssue)+'</p>'+btn('Try again','reconnect','full'));return;
  }
  if(!authReady){
-   dialog('Signing in','<div class="wait"><i></i>Checking your account…</div>','auth');return;
+   showEntry('Signing in','<div class="wait"><i></i>Checking your account…</div>');return;
  }
- if(accountData?.nickname){openProfile();return}
+ if(accountData?.nickname){home();return}
  if(accountId){
-   dialog('Choose a nickname','<p>This is how other players will see you.</p><form id="setup-account"><label for="first-nick">Nickname</label><input id="first-nick" required maxlength="20" autocomplete="nickname" value="'+esc(prospectiveNick)+'" placeholder="Choose a name"><button class="btn full">Save and continue</button></form><button class="textbtn auth-switch" data-act="signout">Sign out</button>','auth');
+   showEntry('Choose a nickname','<p>This is how other players will see you.</p><form id="setup-account"><label for="first-nick">Nickname</label><input id="first-nick" required maxlength="20" autocomplete="nickname" value="'+esc(prospectiveNick)+'" placeholder="Choose a name"><button class="btn full">Save and continue</button></form><button class="textbtn auth-switch" data-act="signout">Sign out</button>');
    $('#setup-account').onsubmit=async e=>{
      e.preventDefault();e.stopPropagation();
      const form=e.currentTarget;
      form.querySelector('button').disabled=true;
-     try{await updateAccount({nickname:$('#first-nick').value,photo:''});if(mode==='auth')finishAuth()}
+     try{await updateAccount({nickname:$('#first-nick').value,photo:''});if(mode==='auth')await finishAuth()}
      catch(err){toast(err.message);form.querySelector('button').disabled=false}
    };
    return;
@@ -50,20 +60,20 @@ function authDialog(kind='login'){
  const nick=create?'<label for="signup-nick">Nickname</label><input id="signup-nick" maxlength="20" autocomplete="nickname" placeholder="Choose a name" required>':'';
  const pass=reset?'':'<label for="auth-pass">Password</label><input type="password" id="auth-pass" autocomplete="'+(create?'new':'current')+'-password" minlength="6" required placeholder="At least 6 characters">';
  const title=reset?'Reset password':create?'Create account':'Sign in';
- dialog(title,(reset?'<p>Enter your email to get a password reset link.</p>':'<button class="btn full google" id="google-sign" type="button"><span aria-hidden="true">G</span>Continue with Google</button><div class="divider">or use email</div>')+
+ showEntry(title,(reset?'<p>Enter your email to get a password reset link.</p>':'<button class="btn full google" id="google-sign" type="button"><span aria-hidden="true">G</span>Continue with Google</button><div class="divider">or use email</div>')+
  '<form id="sign-form">'+nick+'<label for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email" required placeholder="you@example.com">'+pass+
  (!reset&&!create?'<button type="button" class="textbtn forgot" data-act="forgot">Forgot password?</button>':'')+
  '<button class="btn full" type="submit">'+(reset?'Send reset link':title)+'</button></form>'+
- '<button class="textbtn auth-switch" data-act="'+(create||reset?'login':'register')+'">'+(create||reset?'Back to sign in':'Create an account')+'</button>','auth');
+ '<button class="textbtn auth-switch" data-act="'+(create||reset?'login':'register')+'">'+(create||reset?'Back to sign in':'Create an account')+'</button>');
  const work=async google=>{
-  const buttons=[...modal.querySelectorAll('button:not(.square)')];buttons.forEach(b=>b.disabled=true);
+  const buttons=[...main.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
   try{
    const email=$('#auth-email').value.trim(),password=$('#auth-pass')?.value;
    prospectiveNick='';
    if(google){const provider=new signAPI.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signAPI.signInWithPopup(loginService,provider)}
    else if(reset){
     await signAPI.sendPasswordResetEmail(loginService,email);
-    dialog('Check your email','<p>If that email has an account, you’ll receive a reset link.</p>'+btn('Back to sign in','login','full'),'auth');
+    showEntry('Check your email','<p>If that email has an account, you’ll receive a reset link.</p>'+btn('Back to sign in','login','full'));
    }else if(create){
     prospectiveNick=$('#signup-nick').value.trim();if(!prospectiveNick)return toast('Choose a nickname.');
     await signAPI.createUserWithEmailAndPassword(loginService,email,password);
@@ -84,12 +94,12 @@ async function updateAccount({nickname:name,photo}){
 }
 function validPhoto(s){return typeof s==='string'&&s.length<=32000&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(s)}
 async function logOut(){
- pendingPlay='';prospectiveNick='';save('session','');save('host','');
+ prospectiveNick='';save('session','');save('host','');
  await signAPI.signOut(loginService);if(modal.open)closeModal();
 }
 function enterGame(target){
- if(!accountId||!accountData?.nickname){pendingPlay=target;authDialog();return}
- pendingPlay='';nickname=accountData.nickname;
+ if(!accountId||!accountData?.nickname){authPage();return}
+ nickname=accountData.nickname;
  if(target==='solo')launch(false,true,true);
  else if(target==='multi')multiplayer();
  else if(target==='invite')roomForm(true);
@@ -97,37 +107,49 @@ function enterGame(target){
 }
 let restored=false;
 async function finishAuth(){
- if(!accountData?.nickname)return;
+ if(!accountId||!accountData?.nickname)return;
  nickname=accountData.nickname;
- if(mode==='auth')closeModal();
- head();
- if(!restored){
-  restored=true;
-  if(!pendingPlay){await restoreGame();return}
- }
- if(pendingPlay)enterGame(pendingPlay);
+ authReady=true;
+ mode='';
+ home();
+ if(!restored){restored=true;await restoreGame()}
 }
 function accountChange(user){
  stopAccount?.();stopAccount=null;
- if(state&&accountId!==user?.uid)quit();
- accountData=null;accountId=user?.uid||'';head();
- if(!user){authReady=true;if(mode==='auth'||pendingPlay)authDialog();return}
+ const old=accountId;
+ accountData=null;accountId=user?.uid||'';
+ authIssue='';
+ if(state&&old!==accountId)quit();
+ if(!user){
+   restored=true;
+   authReady=true;
+   authPage();
+   return;
+ }
  authReady=false;
+ authPage();
  const id=accountId;
  let first=true;
  stopAccount=databaseAPI.onValue(databaseAPI.ref(gameStore,'players/'+id),async snap=>{
    if(accountId!==id)return;
    const d=snap.val()||{};
    accountData={nickname:d.nickname||'',photo:validPhoto(d.photo)?d.photo:'',games:d.games||{}};
-   if(!first){if(accountData.nickname){nickname=accountData.nickname;head()}return}
+   if(!first){
+     if(accountData.nickname){nickname=accountData.nickname;head()}
+     return;
+   }
    first=false;
    if(!accountData.nickname&&prospectiveNick){
      try{await updateAccount({nickname:prospectiveNick,photo:''})}catch{}
    }
+   if(accountId!==id)return;
    authReady=true;prospectiveNick='';
-   if(!accountData.nickname){authDialog();return}
+   if(!accountData.nickname){authPage();return}
    await finishAuth();
- },()=>{authReady=true;authIssue='Could not open your profile. Reconnect to load your game history.';authDialog()});
+ },()=>{
+   if(accountId!==id)return;
+   authReady=true;authIssue='Could not open your profile. Reconnect to load your game history.';authPage()
+ });
 }
 async function startAccounts(){
  const root='https://www.gstatic.com/firebasejs/12.5.0/';
@@ -137,7 +159,7 @@ async function startAccounts(){
   const app=base.initializeApp(personalConfig);
   gameStore=database.getDatabase(app);loginService=auth.getAuth(app);
   auth.onAuthStateChanged(loginService,accountChange);
- }catch(e){authReady=true;authIssue='Firebase could not connect. Check your connection and reload the game.';if(mode==='auth')authDialog()}
+ }catch(e){authReady=true;authIssue='Firebase could not connect. Check your connection and reload the game.';authPage()}
 }
 const savingMatches=new Set();
 async function recordResult(room){
@@ -155,16 +177,12 @@ async function recordResult(room){
 
 // Profile stats are derived from the finished match records, separately by side.
 function profileRank(games,role) {
-  const names = role === 'A'
-    ? ['Clerk','Drafter','Associate','Counsel','Partner','Principal']
-    : ['Scout','Sleuth','Detective','Inspector','Strategist','Chief'];
   const thresholds = [0,30,100,250,500,1000];
   const records = Object.values(games || {}).filter(g => g?.role === role);
   const played = records.length, wins = records.filter(g => g.win === true).length;
   const xp = 10 * played + 20 * wins;
   const level = thresholds.filter(n => xp >= n).length;
-  return {name:names[level-1],level,xp,played,wins,start:thresholds[level-1],
-    next:thresholds[level] ?? null,nextName:names[level] ?? null};
+  return {level,xp,played,wins,start:thresholds[level-1],next:thresholds[level] ?? null};
 }
 
 async function pfPhoto(file) {
@@ -202,18 +220,17 @@ function openProfile() {
   function track(t) {
     const r = profileRank(games,t);
     const progress = r.next ? Math.round(100*(r.xp-r.start)/(r.next-r.start)) : 100;
-    const next = r.next ? r.nextName+' at '+fmt(r.next)+' XP' : 'Highest rank reached';
-    return '<section class="pf-track pf-'+t+'" aria-label="'+roleName(t)+' rank">'+
-      '<div class="pf-trackhead">'+portrait(t)+'<div class="pf-rank">'+
-        '<strong>'+roleName(t)+'</strong><span>'+r.name+' · Level '+r.level+'</span></div>'+
+    return '<section class="pf-track pf-'+t+'" aria-label="'+roleName(t)+'">'+
+      '<div class="pf-trackhead">'+portrait(t)+'<div class="pf-role">'+
+        '<strong>'+roleName(t)+'</strong><span>Level '+r.level+' · '+fmt(r.xp)+' XP</span></div>'+
         '<div class="pf-counts"><span><b>'+fmt(r.wins)+'</b> '+(r.wins===1?'win':'wins')+'</span><span><b>'+fmt(r.played)+'</b> played</span></div></div>'+
-      '<div class="pf-meter" role="progressbar" aria-label="'+roleName(t)+' rank progress" aria-valuenow="'+progress+
-        '" aria-valuetext="'+fmt(r.xp)+' XP. '+next+'"><span style="width:'+progress+'%"></span></div>'+
-      '<div class="pf-next"><b>'+fmt(r.xp)+' XP</b><span>'+next+'</span></div></section>';
+      '<div class="pf-meter" role="progressbar" aria-label="'+roleName(t)+' level progress" aria-valuenow="'+progress+
+        '" aria-valuetext="Level '+r.level+', '+fmt(r.xp)+' XP, '+progress+'%"><span style="width:'+progress+'%"></span></div></section>';
   }
   function historyItem(g) {
     const d = new Date(g.at);
-    const place = typeof regions !== 'undefined' && Object.hasOwn(regions,g.region) ? regions[g.region] : g.region;
+    const place = ['EW','UK'].includes(g.region) ? 'UK'
+      : typeof regions !== 'undefined' && Object.hasOwn(regions,g.region) ? regions[g.region] : g.region;
     const steps = Math.max(0,Math.min(5,Math.trunc(Number(g.steps)||0)));
     const stamp = Number.isFinite(+d) ? '<time datetime="'+d.toISOString()+'">'+date.format(d)+'</time>' : '';
     return '<li><div class="pf-summary"><strong>'+esc(g.title || 'Custom brief')+'</strong>'+
@@ -236,7 +253,6 @@ function openProfile() {
       '<div class="pf-edit"><button type="button" id="pf-out">'+icon('exit')+'Sign out</button>'+
         '<button type="submit" id="pf-save" class="btn small" disabled>Save changes</button></div>'+
       '<div id="pf-status" role="status" aria-live="polite"></div></form>'+
-      '<h3 class="pf-heading">Your ranks</h3><p class="pf-explain">Each role earns 10 XP per match and 20 extra for a win.</p>'+
       track('A')+track('B')+'<h3 class="pf-heading">Match history <span>'+fmt(games.length)+'</span></h3>'+log+'</div>',
     'profile','wide');
 
@@ -300,6 +316,43 @@ function openProfile() {
 }
 
 
+// All suggestions come from fixed text, even when a room uses a custom brief.
+function writingHint(room, role) {
+  const step = Math.min(room.rounds?.length || 0, 4);
+  if (role === 'A') {
+    if (!step) {
+      const actor = ({
+        'L01-01':'organiser', 'L01-02':'dog walker', 'L01-03':'photographer',
+        'L01-04':'supplier', 'L01-05':'prize provider', 'L01-06':'caterer',
+        'L01-07':'bookshop', 'L01-08':'magazine', 'L01-09':'election organiser',
+        'L01-10':'client'
+      })[room.topic?.id];
+      if (typeof actor === 'string') return 'What result does the Client need? Start with “The '+actor+' must…”';
+      if (room.topic?.rule) return 'How can you protect the goal and follow the case rule? Try “The Company must…”';
+      return 'Who needs to do what? Start with “The Company must…” and name the result the Client needs.';
+    }
+    return [
+      '',
+      'What made the last move possible? Keep the original promise and add “This must include…”',
+      'Could two people read a word differently? Try “In this clause, … means …”',
+      'How could the Client check the result? Try “The Company meets this requirement only when…”',
+      'Read your draft against all four moves. Where one still works, add “It is not enough to…”'
+    ][step];
+  }
+  const last = room.attempts?.at(-1);
+  if (last && !last.valid && last.step === step + 1) {
+    return 'Try a different move. Name the exact words that allow it, then explain “The Client still misses out because…”';
+  }
+  return [
+    'Can you follow the words but miss the goal? Start with “I would…” and describe one concrete action.',
+    'Read the new wording. What else does it allow? Try “I still meet the clause because…”',
+    'Can a phrase mean two things? Try “I read ‘…’ to mean …, so I would…”',
+    'Compare the brief with the clause. Try “I can do everything required and the Client still won’t get…”',
+    'Find a fresh move that survives every change. Try “My move is different because…”'
+  ][step];
+}
+
+
 'use strict';
 const $=s=>document.querySelector(s), main=$('#main'),bar=$('#bar'),modal=$('#modal');
 const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -330,10 +383,11 @@ function beep(kind='click'){
  }catch{}
 }
 function toast(msg){
- const t=modal.open?modal.querySelector('.error'):$('#toast');if(!t)return;
+ const t=modal.open?modal.querySelector('.error'):mode==='auth'?$('.entry .error'):$('#toast');if(!t)return;
  t.textContent=msg;t.classList.add('show');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{t.classList.remove('show');t.textContent=''},4600);
 }
 function head(){
+ if(mode==='auth'||!accountData?.nickname){bar.innerHTML='';return}
  const soundButton=hexagon('sound',sound?'volume':'mute',sound?'Mute sound':'Enable sound');
  const guide='<button class="how" data-act="help">'+icon('book')+'How to play</button>';
  const left=state?'<div class="brand">'+logotype()+'</div>':guide;
@@ -341,11 +395,12 @@ function head(){
  bar.innerHTML=left+'<div class="toolrow">'+right+'</div>';
 }
 function home(){
+ if(!authReady||!accountData?.nickname){authPage();return}
  document.body.className='home';head();
  main.innerHTML='<section class="title-screen"><div class="welcome">'+
  '<h1>'+stars()+logotype()+'</h1>'+
  '<p class="tagline">You write the rules.<br><em>Your friends are the reason for the small print.</em></p>'+
- '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div></div></section>'+exampleStrip();
+ '<div class="main-actions">'+btn('Multiplayer','multi','','people')+btn('Single player','solo','quiet','solo')+'</div>'+(defaultRoom&&new URLSearchParams(location.search).get('room')?btn('Join room '+defaultRoom,'join','invite-home quiet','link'):'')+'</div></section>'+exampleStrip();
 }
 function closeModal(){mode='';modal.close();modal.innerHTML='';modal.className=''}
 function dialog(title,body,next,wide=''){
@@ -396,7 +451,7 @@ function multiplayer(){
 function zoneCases(zone=state.zone){return zone?briefs.filter(x=>x.zone===zone):briefs}
 function chooseRegion(zone){
  if(!isHost())return toast('The host chooses the location.');
- if(zone!==state.zone)act('region',{zone});
+ act('region',{zone});
 }
 function sourceNote(t){
  return t?.citation?'<a class="source" href="'+esc(t.url)+'" target="_blank" rel="noopener noreferrer">'+esc(t.citation)+' ↗</a>':'';
@@ -404,27 +459,58 @@ function sourceNote(t){
 function rule(t){
  return t.rule?'<div class="localrule"><strong>'+esc(regions[t.zone])+' · Local rule</strong><p>'+esc(t.rule)+'</p>'+(state.phase==='lobby'?sourceNote(t):'')+'</div>':'';
 }
-function topicCard(editable=false){
- const t=state.topic,pool=zoneCases(),fresh=pool.filter(b=>!state.unavailable.includes(b.id));
- const exhausted=state.replay&&state.remainingCount===0&&!state.picked;
- const tools=editable?'<div class="case-tools">'+(fresh.some(x=>x.id!==t.id)?'<button class="textbtn" data-act="random">'+icon('shuffle')+'Shuffle</button>':'')+'<button class="textbtn" data-act="cases">'+icon('book')+'Browse</button></div>':'';
- return '<section class="case">'+(exhausted?'<h3>All played!</h3><p>Choose a new location or pick a brief to replay.</p>':
- '<h3>'+esc(t.title)+'</h3><p>'+esc(t.brief)+'</p>'+rule(t))+
- '<div class="case-info"><span class="meta">'+(exhausted?'':state.replay?'Played':t.level?'Level '+t.level:'Custom')+'</span>'+tools+'</div></section>';
+function backButton(label){
+ return isHost()?'<button class="textbtn back" data-act="back">'+icon('arrow')+label+'</button>':'';
+}
+function roomTools(){
+ if(single)return '';
+ return '<div class="room-tools"><button class="roomcode" data-act="copyCode" aria-label="Copy room code '+code+'">'+code+icon('copy')+'</button>'+
+ '<button class="textbtn" data-act="invite">'+icon('link')+'Copy invite link</button><span class="net meta" id="status">'+esc(peerStatus().message)+'</span></div>';
+}
+let warmAI=false;
+function judgeOption(){
+ const text=globalThis.judgeStatus?.()||'';
+ if(text==='AI ready')return '<div class="warm ready">'+icon('check')+'AI ready</div>';
+ return '<label class="warm"><input id="warmAI" type="checkbox" '+(warmAI?'checked':'')+'><span>Preload AI judge</span> <span id="warmStatus">'+esc(text||'Up to 550 MB')+'</span></label>';
+}
+function judgeProgress(){
+ return '<span class="judge-progress" id="warmStatus">'+esc(globalThis.judgeStatus?.()||'')+'</span>';
 }
 function placeMap(){
- const n=state.remainingCount??zoneCases().length;
- return '<div class="atlas"><div class="atlashead"><div class="select"><select aria-label="Jurisdiction" id="zone" '+(!isHost()?'disabled':'')+'><option value="">Worldwide</option>'+Object.entries(regions).map(([id,name])=>'<option value="'+id+'" '+(state.zone===id?'selected':'')+'>'+name+'</option>').join('')+'</select>'+icon('down')+'</div><span class="meta">'+n+' unplayed</span></div><div class="globe">'+worldMap(state.zone)+'</div></div>';
+ const host=isHost();
+ const select=host?'<div class="map-choices">'+btn('Worldwide','world','','globe')+
+ '<div class="select"><select aria-label="Choose a location from the list" id="zone"><option value="" disabled selected>Choose from list</option>'+Object.entries(regions).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select>'+icon('down')+'</div></div>':'';
+ return '<section class="atlas"><h2>'+(host?'Where are we playing?':'The host is choosing a location…')+'</h2>'+
+ '<div class="globe" '+(host?'':'inert')+'>'+worldMap(state.zone)+'</div>'+select+(state.solo?judgeOption():'')+'</section>';
+}
+function briefStage(){
+ const t=state.topic,host=isHost(),exhausted=state.replay&&state.remainingCount===0&&!state.picked;
+ const shuffle=host&&zoneCases().some(x=>x.id!==t.id&&!state.unavailable.includes(x.id));
+ const buttons=host?'<div class="case-tools">'+(shuffle?'<button class="textbtn" data-act="random">'+icon('shuffle')+'Shuffle</button>':'')+'<button class="textbtn" data-act="cases">'+icon('book')+'Browse</button></div>':'';
+ return '<section class="panel setup brief-stage"><div class="between">'+backButton('Map')+buttons+'</div>'+
+ (exhausted?'<h2>All played!</h2><p>Choose another location or browse past briefs.</p>':
+ '<article class="brief-reveal"><h2>'+esc(t.title)+'</h2><p>'+esc(t.brief)+'</p>'+rule(t)+'</article>')+
+ '<div class="brief-foot"><span class="meta">'+[esc(regions[state.zone]||'Worldwide'),exhausted?'':state.replay?'Played':t.level?'Level '+t.level:'Custom'].filter(Boolean).join(' · ')+'</span>'+
+ (host?(exhausted?btn('Choose replay','cases'):btn('Use this brief','chooseBrief')):'<span class="meta">Waiting for the host…</span>')+'</div></section>';
 }
 function soloTeams(){
  return '<div class="teams" role="group" aria-label="Play as">'+['A','B'].map(t=>'<button class="pickteam '+(state.solo===t?'chosen':'')+'" aria-pressed="'+(state.solo===t)+'" data-act="role" data-role="'+t+'">'+portrait(t)+'<span><b>'+teams[t]+'</b><small>'+(t==='B'?'Find loopholes':'Write the clause')+'</small></span>'+icon('check')+'</button>').join('')+'</div>';
 }
+function rolesStage(){
+ const host=isHost(),bot=!!state.solo,shared=single&&!bot;
+ const ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away));
+ const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per loophole</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
+ const teamsBlock=shared?'':bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>';
+ const start=host?btn(state.replay?'Replay brief':'Start game','start','','',ready?'':'disabled'):'<p class="meta">Waiting for the host…</p>';
+ return '<section class="panel setup role-stage'+(shared?' shared':'')+'">'+backButton('Brief')+'<h2>'+(shared?'Pass and play':bot?'Choose your role':'Choose your side')+'</h2>'+
+ '<details class="recap"><summary>'+esc(state.topic.title)+'</summary><p>'+esc(state.topic.brief)+'</p>'+rule(state.topic)+'</details>'+
+ teamsBlock+'<div class="startblock">'+clockControl+start+'</div></section>';
+}
 function lobby(){
- const host=isHost(),ready=single||['A','B'].every(t=>state.players.some(p=>p.team===t&&!p.away)),bot=state.solo;
- const clockControl='<div class="clocksetting">'+icon('time')+'<label for="limit">Time per round</label>'+(host?'<div class="select"><select id="limit">'+[30,60,90,120,180,300].map(n=>'<option value="'+n+'" '+(n===state.seconds?'selected':'')+'>'+timeString(n)+'</option>').join('')+'</select>'+icon('down')+'</div>':timeString(state.seconds))+'</div>';
- return '<section class="panel lobby"><div class="lobbyhd"><h2>'+(single?bot?'Single player':'Pass and play':'<button class="roomcode" data-act="copyCode" aria-label="Copy room code '+code+'">'+code+icon('copy')+'</button>')+'</h2>'+(single?'':btn('Copy invite link','invite','small quiet','link'))+'</div>'+(!single?'<div class="net meta" id="status">'+esc(peerStatus().message)+'</div>':'')+
- '<div class="setupgrid">'+placeMap()+topicCard(host)+'</div>'+
- '<div class="setupbottom">'+(bot?soloTeams():'<div class="teams">'+teamBox('A')+teamBox('B')+'</div>')+'<div class="startblock">'+clockControl+(host?btn(state.replay?(state.picked?'Replay brief':'Choose replay'):'Start game','start','full','',ready?'':'disabled'):'<p class="meta">Waiting for the host…</p>')+'</div></div>'+(bot?'<p class="botnote meta">The first AI check may download about 550 MB.</p>':'')+'</section>';
+ const step=state.setup||'map';
+ const stage=step==='map'?placeMap():step==='brief'?briefStage():rolesStage();
+ return roomTools()+'<div class="setup-stage at-'+step+'">'+stage+
+ (step==='map'?'':step==='roles'?judgeOption():warmAI?judgeProgress():'')+'</div>';
 }
 function remaining(){return Math.max(0,Math.ceil((state.phase==='hunt'?state.until-Date.now()-delta:state.left)/1000))}
 function tick(){
@@ -438,56 +524,91 @@ function clock(){
 function quote(label,text,style=''){
  return '<div class="quote '+style+'"><strong>'+label+'</strong><p>'+esc(text)+'</p></div>';
 }
+let openedTurn=-1,hintTurn=-1;
+function briefRecap(t,showRule=true){
+ return '<details class="recap"><summary>'+esc(t.title)+'</summary><p>'+esc(t.brief)+'</p>'+(showRule?rule(t):'')+'</details>';
+}
+function writer(id,label,limit,placeholder,value='',rows=3){
+ const open=state.turn===hintTurn,starter=id==='reason'?'Point to a specific phrase. Try “The clause says …, but your move …”':writingHint(state,sideFor(state));
+ return '<div class="writer"><div class="between"><label for="'+id+'">'+label+'</label>'+
+ '<button type="button" data-act="hint" class="hint-toggle" aria-controls="starter" aria-expanded="'+open+'">'+icon('bulb')+'Hint</button></div>'+
+ '<p class="starter" id="starter" '+(open?'':'hidden')+'>'+esc(starter)+'</p>'+
+ '<textarea id="'+id+'" maxlength="'+limit+'" rows="'+rows+'" placeholder="'+esc(placeholder)+'">'+esc(value)+'</textarea></div>';
+}
+function flipHint(b){
+ const panel=$('#starter');if(!panel)return;
+ panel.hidden=!panel.hidden;
+ hintTurn=panel.hidden?-1:state.turn;
+ b.setAttribute('aria-expanded',String(!panel.hidden));
+}
+function handover(){
+ const r=state,shared=single&&!r.solo;
+ const letter=r.phase==='sealed';
+ const what=letter?'clause':r.phase==='review'?'loophole':'objection';
+ const title=shared?'Pass to the '+teams[sideFor(r)]+'.':letter?'The clause is sealed.':'Ready?';
+ return '<section class="handover">'+icon('letter')+'<h2>'+title+'</h2>'+
+ (letter&&active()?'<p>The clock starts when you open it.</p>':'')+
+ (active()?btn('Reveal '+what,letter?'reveal':'uncover'):'<p>Waiting for the Company…</p>')+'</section>';
+}
+function faceDown(r){
+ return r.phase==='sealed'||(single&&!r.solo&&['review','reject'].includes(r.phase)&&openedTurn!==r.turn);
+}
 function roundView(){
- const r=state,p=r.phase,my=active(),role=sideFor(r),step=r.rounds.length,t=r.topic;
- const title=p==='draft'?(step?'Close the loophole.':'Put it in writing.'):
-   p==='hunt'?(my?'How would you get round it?':'Will it hold?'):p==='review'?'Does it count?':p==='reject'&&!r.solo?'The Client objects.':
-   p==='ruling'?(r.verdict.valid?'That counts.':'The clause holds.'):(p==='robotError'||p==='reject'?'Review paused.':'AI review');
+ const r=state,p=r.phase,my=active(),step=r.rounds.length,t=r.topic;
+ if(faceDown(r))return handover();
  const waiting=text=>'<div class="wait" role="status"><i></i>'+text+'</div>';
- let out='<div class="between turn"><span>'+esc(t.title)+'</span>'+clock()+'</div>'+
- '<h2'+(['hunt','ruling'].includes(p)?' class="italic"':'')+'>'+title+'</h2>'+
- '<p class="brief">'+esc(t.brief)+'</p>'+rule(t);
+ const caption=(title)=>'<div class="between turn"><h2>'+title+'</h2>'+clock()+'</div>';
+ const details='<details class="recap"><summary>View clause</summary><p>'+esc(r.contract)+'</p></details>';
+ let out='';
  if(p==='draft'){
-   if(step)out+=quote('Loophole',r.rounds.at(-1).move,'accent');
-   if(my)out+=field('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Client’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
-   else out+=(step?quote('Previous clause',r.contract):'')+waiting('The Client is drafting…');
+   out=caption(step?'Close the loophole.':esc(t.title))+(step?briefRecap(t):'<p class="brief">'+esc(t.brief)+'</p>'+rule(t));
+   if(step)out+=quote('Last loophole',r.rounds.at(-1).move,'accent');
+   if(my)out+=writer('draft',step?'Revised clause':'Your clause',1200,step?'Cover the last move…':'Write the Client’s terms…',r.contract,4)+'<div class="foot">'+btn('Seal clause','publish','','','disabled')+'</div>';
+   else out+=(step?details:'')+waiting('Drafting the clause…');
    return out;
  }
- out+=quote('Clause',r.contract,'clause');
- if(p==='robotError')return out+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='hunt'){
-   if(my)out+=field('move','Your loophole',400,'Find a gap in the wording…')+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
-   else out+=waiting('<span id="thinking">The Company is looking for a loophole…</span>');
+   out=caption(my?'Find a loophole.':'Will it hold?')+briefRecap(t,false)+quote('Clause',r.contract,'clause');
+   if(t.rule)out+='<p class="bound-rule"><b>Local rule</b> '+esc(t.rule)+'</p>';
+   if(my)out+=writer('move','Your loophole',400,'Find a gap in the wording…')+'<div class="foot"><button data-act="giveup" class="textbtn">Concede</button>'+btn('Play loophole','submit','','','disabled')+'</div>';
+   else out+=waiting('<span id="thinking">Looking for a loophole…</span>');
    return out;
  }
- out+=quote('Loophole',r.move,'accent');
+ if(p==='robotError')return caption('Review paused.')+'<p class="hint">The computer couldn’t start. The timer is paused.</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Try again','robotRetry')+'</div>';
  if(p==='review'){
+   out=caption('Does it count?')+briefRecap(t)+quote('Clause',r.contract,'clause')+quote('Loophole',r.move,'accent');
    if(my)out+='<div class="actions">'+btn('Object','object','quiet')+btn('That counts','accept','positive','check')+'</div>';
-   else out+=waiting('The Client is deciding…');
+   else out+=waiting('Considering the move…');
    return out;
  }
- if(r.objection)out+=quote('Objection',r.objection,'objection');
- if(p==='reject'&&r.solo)return out+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
+ if(p==='reject'&&r.solo)return caption('Review paused.')+'<p class="hint">'+esc(r.aiError||'Continue when you’re ready.')+'</p><div class="actions">'+btn('Game setup','reset','quiet')+btn('Retry AI check','soloJudge')+'</div>';
  if(p==='reject'){
+   out=caption('The Client objects.')+details+quote('Loophole',r.move,'accent')+quote('Objection',r.objection,'objection');
    if(my)out+=(r.aiError?'<p class="hint">'+esc(r.aiError)+'</p>':'')+'<div class="actions">'+btn('Accept & retry','retry','quiet')+btn('Ask for a ruling','appeal','','gavel')+'</div>';
    else out+=waiting('The Company can retry or appeal…');
  }else if(p==='appeal'){
-   out+=waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
+   out=caption('Checking the move.')+details+quote('Loophole',r.move,'accent')+
+    waiting('<span id="progress">'+esc(progressText||'Reviewing the wording…')+'</span>')+(r.juror===selfId||my&&Date.now()+delta-r.askedAt>30000?btn(r.solo?'Pause review':'Cancel appeal','cancel','small quiet'):'');
  }else if(p==='ruling'){
-   out+='<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>';
-   out+=(my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Company…');
+   out=caption(r.verdict.valid?'That counts.':'The clause holds.')+details+quote('Loophole',r.move,'accent')+
+    '<p class="ruling '+(r.verdict.valid?'yes':'no')+'">'+esc(r.verdict.reason)+'</p>'+
+    ((my||r.solo)?btn(r.verdict.valid?'Move one space':'Resume round','continue','full'):waiting('Waiting for the Company…'));
  }
  return out;
 }
-function gameScreen(moved=false){
+function gameScreen(){
  const r=state,pos=r.rounds.length,ended=r.phase==='over',msg=r.chat.at(-1),unread=msg&&msg.at>lastSeenChat&&msg.id!==selfId;
- const side=r.solo||(single?(ended?r.win:sideFor(r)):player()?.team);
- const who=single&&!r.solo?teams[side]:teams[side]+' · '+(ended?pos+'/5':r.phase==='appeal'||r.phase==='ruling'?'Round '+(pos+1):active()?'Your turn':r.solo?'Computer’s turn':'Their turn');
+ const judged=r.phase==='appeal'||r.phase==='ruling'||r.phase==='robotError'||r.solo&&r.phase==='reject';
+ const side=ended?r.win:sideFor(r);
+ const turn=ended?'Final score':judged?'AI judge':teams[side]+'’s turn';
+ const who=ended?pos+' / 5':judged||single&&!r.solo?'Round '+(pos+1)+' of 5':(active()?'You':r.solo?'Computer':'Other team')+' · Round '+(pos+1);
  const wide=ended||r.phase==='ruling'||(r.phase==='draft'&&pos>0);
- const track='<div class="match-head"><span class="identity">'+portrait(side)+who+'</span><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>'+board(pos,wide,moved&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const top='<div class="match-head '+(ended||judged?'neutral':'team-'+side)+'"><div class="identity" role="status">'+(ended?icon('flag'):judged?icon('gavel'):portrait(side))+
+ '<span><strong>'+turn+'</strong><small>'+who+'</small></span></div><div class="strip">'+hexagon('history','history','Match history')+(!single?hexagon('chat','chat','Team notes'+(unread?' · unread':'')):'')+'</div></div>';
+ const track=top+board(pos,wide);
  const result='<div class="ending">'+stars()+'<h2>'+(r.solo===r.win?'You win!':r.win==='A'?'The Client wins.':'The Company wins.')+'</h2><p>'+esc(r.reason)+'</p>'+
    '<div class="actions">'+(isHost()?btn('Rematch','reset',''):'')+btn('Home','leave','quiet')+'</div><button hidden id="sync-game" data-act="sync" class="textbtn">Retry save</button></div>';
- return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>';
+ return '<section class="panel match'+(ended?' ended':'')+'">'+track+(ended?result+(r.verdict&&r.win==='B'?quote('Final ruling',r.verdict.reason,'ruling yes'):'')+sourceNote(r.topic):'<div class="play">'+roundView()+'</div>')+'</section>'+(!ended&&!judged&&warmAI?judgeProgress():'');
 }
 function validateAction(){
  for(const [id,name,min] of [['draft','publish',5],['move','submit',4],['reason','reject',4]]){
@@ -504,7 +625,7 @@ function playedIds(){
  let stored=[];
  try{const a=JSON.parse(safeGet(playedKey(),'localStorage'));if(Array.isArray(a))stored=a}catch{}
  // Existing Firebase results have unique titles and regions, including pre-redesign games.
- const games=new Set(Object.values(accountData?.games||{}).map(g=>g.title+'|'+g.region));
+ const games=new Set(Object.values(accountData?.games||{}).map(g=>g.title+'|'+(g.region==='EW'?'UK':g.region)));
  const ids=new Set(stored);
  for(const b of briefs)if(games.has(b.title+'|'+(b.zone||'Worldwide')))ids.add(b.id);
  return [...ids].filter(id=>briefsById.has(id));
@@ -529,28 +650,61 @@ function teamChat(){
 function confirmChoice(title,description,action,label){
  dialog(title,'<p>'+description+'</p><div class="actions">'+btn('Cancel','close','quiet')+btn(label,action)+'</div>','confirm');
 }
+// Keep the interlude outside the live room. Chat and presence changes can redraw
+// the game underneath it without restarting the animation or forcing a skip.
+let advanceTimer,landingSound;
+function endAdvance(resume=true){
+ clearTimeout(advanceTimer);clearTimeout(landingSound);
+ const layer=$('#advance');
+ if(!layer||layer.hidden)return;
+ layer.hidden=true;layer.innerHTML='';
+ main.inert=bar.inert=false;
+ main.focus?.({preventScroll:true});
+ if(resume)driveSolo();
+}
+function showAdvance(previous){
+ const layer=$('#advance'),n=state.rounds.length;
+ if(!layer||!previous?.gameId||previous.gameId!==state.gameId||previous.rounds.length+1!==n||
+    !['draft','over'].includes(state.phase)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const vertical=matchMedia('(max-aspect-ratio: 4/5)').matches;
+ layer.innerHTML='<h2 id="step-title">'+(n===5?'Finish!':'Step '+n+' of 5')+'</h2>'+board(n,true,true,vertical)+
+    '<button type="button" class="textbtn" id="skip-advance" data-act="skipAdvance">Skip'+icon('arrow')+'</button>';
+ main.inert=bar.inert=true;
+ layer.hidden=false;
+ $('#skip-advance')?.focus({preventScroll:true});
+ if(n<5)landingSound=setTimeout(()=>beep('step'),1340);
+ advanceTimer=setTimeout(endAdvance,2300);
+ return true;
+}
 function render(previous){
  if(!state)return home();
- const changed=previous?.turn!==state.turn;
+ const changed=previous?.turn!==state.turn||previous?.setup!==state.setup;
  const editing=changed?null:main.querySelector('textarea'),draft=editing&&[editing.id,editing.value,editing.selectionStart,editing.selectionEnd,editing.scrollTop,document.activeElement===editing];
  if(changed){
+   endAdvance(false);
+   hintTurn=openedTurn=-1;
    if(previous?.gameId!==state.gameId||!previous)rememberBrief();
    if(modal.open)closeModal();
    window.scrollTo(0,0);
    if(state.phase==='over'){if(previous)beep('win');recordResult(state)}
    if(state.phase!=='appeal'){controller?.abort();controller=null;progressText=''}
  }
- document.body.className=state.phase==='lobby'?'waiting':'playing';head();
+ document.body.className=state.phase==='lobby'?'waiting'+(state.setup==='map'?' mapping':''):'playing';head();
  if(mode==='chat')chatMessages();
- main.innerHTML=state.phase==='lobby'?lobby():gameScreen((previous?.rounds?.length||0)<state.rounds.length);
+ main.innerHTML=state.phase==='lobby'?lobby():gameScreen();
  if(draft){
    const t=document.getElementById(draft[0]);if(t){t.value=draft[1];if(draft[5])t.focus({preventScroll:true});t.setSelectionRange(draft[2],draft[3]);t.scrollTop=draft[4]}
  }
- tick();validateAction();if(changed)driveSolo();
+ tick();validateAction();
+ if(changed){
+   if(state.phase==='lobby'&&state.setup==='map')globalThis.cancelJudgePreload?.();
+   else if(warmAI&&(!previous||previous.setup==='map'))globalThis.preloadJudge?.();
+   if(!showAdvance(previous))driveSolo();
+ }
 }
 function remember(){
  if(!state)return;
- save('session',JSON.stringify({code,token,single,host:isHost(),name:nickname,owner:accountId}));
+ save('session',JSON.stringify({code,token,single,warmAI,host:isHost(),name:nickname,owner:accountId}));
  if(isHost())save('host',JSON.stringify(match));
 }
 function update(res){
@@ -563,12 +717,13 @@ function update(res){
 function network(q){return single?Promise.resolve(dispatch(q)):remoteCall(q)}
 async function launch(join,local,solo=false){
  if(busy)return;
- if(!accountId||!accountData?.nickname)return authDialog();
+ if(!accountId||!accountData?.nickname)return authPage();
  if(!local){
    nickname=accountData.nickname;
    if(!nickname)return toast('Pick a nickname first.');
 
  }
+ warmAI=solo?safeGet('preloadSolo','localStorage')!=='off':safeGet('preloadMulti','localStorage')==='on';
  single=local;code=join?$('#code').value.trim().toUpperCase():makeCode();
  if(!/^[A-Z0-9]{6}$/.test(code))return toast('Enter the six-character room code.');
  token=uid();busy=true;
@@ -604,6 +759,8 @@ async function poll(){
  }finally{polling=false}
 }
 function quit(){
+ endAdvance(false);
+ globalThis.cancelJudgePreload?.();warmAI=false;
  nickname='';
  if(!single&&!isHost()&&state)remoteCall({action:'leave',code,token}).catch(()=>{});
  if($('#disconnected'))$('#disconnected').remove();closeModal();controller?.abort();clearTimeout(robotTimer);robotController?.abort();closePeer();progressText='';lastSync='';lastSeenChat=0;state=null;match=null;code='';token=uid();selfId='';single=false;save('host','');save('session','');
@@ -626,17 +783,24 @@ async function appeal(solo=false){
 async function copy(s,label){try{await navigator.clipboard.writeText(s);toast(label+' copied')}catch{dialog(label,'<input aria-label="'+label+'" id="copyme" readonly value="'+esc(s)+'">','copy');$('#copyme').select()}}
 function handle(action,b){
  switch(action){
+  case 'skipAdvance':endAdvance();break;
   case 'sound':sound=!sound;save('sound',sound?'on':'off','localStorage');head();if(sound)beep();break;
-  case 'close':pendingPlay='';closeModal();break;
+  case 'close':closeModal();break;
   case 'help':help();break;
   case 'account':case 'solo':case 'multi':enterGame(action);break;
   case 'sync':b.hidden=true;recordResult(state);break;
   case 'reconnect':location.reload();break;
   case 'signout':logOut();break;
-  case 'register':authDialog('create');break;
-  case 'forgot':authDialog('reset');break;
-  case 'login':authDialog('login');break;
+  case 'register':authPage('create');break;
+  case 'forgot':authPage('reset');break;
+  case 'login':authPage('login');break;
   case 'role':act('role',{role:b.dataset.role});break;
+  case 'world':chooseRegion('');break;
+  case 'back':act('back');break;
+  case 'chooseBrief':act('chooseBrief',{id:state.topic.id});break;
+  case 'reveal':act('reveal');break;
+  case 'uncover':openedTurn=state.turn;render(state);break;
+  case 'hint':flipHint(b);break;
   case 'pin':chooseRegion(b.dataset.id);break;
   case 'soloJudge':act('contest');break;
   case 'robotRetry':act('robotRetry');break;
@@ -663,7 +827,7 @@ function handle(action,b){
     if(state.replay&&!state.picked&&zoneCases().every(x=>state.unavailable.includes(x.id))){cases();break}
     act('start',{id:state.topic.id,replay:state.replay});break;
   case 'object':
-    dialog('Your objection',field('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
+    dialog('Your objection',writer('reason','Why doesn’t it count?',350,'Quote the clause or explain the problem…','',3)+btn('Send objection','reject','full','','disabled'),'objection');
     $('#reason').focus();break;
   case 'kick':act('kick',{id:b.dataset.id});break;
   case 'leave':if(single&&['over','lobby'].includes(state.phase))quit();else confirmChoice(isHost()&&!single?'Close the room?':'Leave game?',isHost()&&!single?'This ends the session for everyone.':'Your place in this match will be lost.','quit',isHost()&&!single?'Close room':'Leave');break;
@@ -671,7 +835,7 @@ function handle(action,b){
   case 'publish':act('publish',{text:$('#draft').value});break;
   case 'submit':act('submit',{text:$('#move').value});break;
   case 'reject':act('reject',{text:$('#reason').value});break;
-  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move. The first check may download about 550 MB.','judge','Ask for a ruling');break;
+  case 'appeal':confirmChoice('Ask the AI judge?','The ruling is final for this move.'+(globalThis.judgeStatus?.()==='AI ready'?'':' The first check may download about 550 MB.')+'','judge','Ask for a ruling');break;
   case 'judge':appeal();break;
   case 'cancel':act('cancel');break;
   case 'giveup':confirmChoice('Concede the match?','The Client will win.','concede','Concede');break;
@@ -692,8 +856,19 @@ document.addEventListener('submit',async e=>{
  if(e.target.id==='enter')launch(!!$('#code'),false);
  if(e.target.id==='send'){const input=$('#note');if(await act('chat',{text:input.value})){input.value='';input.focus()}}
 });
-document.addEventListener('change',e=>{if(e.target.id==='zone')chooseRegion(e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
+document.addEventListener('change',e=>{if(e.target.id==='zone'&&e.target.value)chooseRegion(e.target.value);if(e.target.id==='limit')act('time',{seconds:+e.target.value})});
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
+window.addEventListener('loophole-judge',e=>{
+ const status=$('#warmStatus');
+ if(status)status.textContent=e.detail.message||($('#warmAI')?'Up to 550 MB':'');
+});
+document.addEventListener('change',e=>{
+ if(e.target.id!=='warmAI'||!state)return;
+ warmAI=e.target.checked;
+ save(state.solo?'preloadSolo':'preloadMulti',warmAI?'on':'off','localStorage');remember();
+ if(!warmAI)globalThis.cancelJudgePreload?.();
+ else if(state.setup!=='map')globalThis.preloadJudge?.();
+});
 window.addEventListener('loophole-network',e=>{if($('#status'))$('#status').textContent=e.detail.message});
 window.addEventListener('beforeunload',e=>{if(state&&!single&&isHost()&&state.players.length>1&&state.phase!=='over'){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
@@ -704,7 +879,7 @@ async function restoreGame(){
  const reload=performance.getEntriesByType('navigation')[0]?.type==='reload';
  if(reload&&prior&&prior.owner===accountId&&(!defaultRoom||prior.code===defaultRoom)){
    try{
-     code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;
+     code=prior.code;token=prior.token;single=prior.single;nickname=prior.name;warmAI=prior.warmAI===true;
      if(prior.host){
        match=JSON.parse(safeGet('host'));check(match?.code===code);
        const res=single?dispatch({action:'create',code,token,restore:true,played:playedIds()}):await remoteCall({action:'create',code,token,restore:true,played:playedIds()});
@@ -714,11 +889,11 @@ async function restoreGame(){
      return;
    }catch{quit();toast('The room could not be restored. Join again or start a new game.')}
  }
- if(defaultRoom&&new URLSearchParams(location.search).get('room'))roomForm(true);
+ 
 }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('#advance')?.hidden===false){endAdvance();return}
   if(['Enter',' '].includes(e.key)&&e.target.dataset?.act==='pin'){e.preventDefault();chooseRegion(e.target.dataset.id)}
 });
-home();
-if(defaultRoom&&performance.getEntriesByType('navigation')[0]?.type!=='reload')pendingPlay='invite';
+authPage();
 startAccounts();
